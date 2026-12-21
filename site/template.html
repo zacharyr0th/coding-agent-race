@@ -95,6 +95,9 @@ nav .gh { flex: none; font-size: 15px; font-weight: 600; color: var(--ink); text
 .lane-bar .fill span:last-child { border-radius: 0 4px 4px 0; }
 .lane-bar .end { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--band-line); }
 .clock { text-align: right; font-variant-numeric: tabular-nums; }
+.place { display: inline-block; font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 999px; margin-right: 12px; vertical-align: 7px; background: var(--band-line); color: var(--band-ink); opacity: 0; transform: scale(.8); transition: opacity .25s, transform .25s; }
+.place.on { opacity: 1; transform: none; }
+.place.first { background: var(--band-ink); color: var(--band); }
 .clock .t { font-size: 30px; font-weight: 700; letter-spacing: -0.03em; }
 .clock small { color: var(--band-ink-2); font-size: 15px; margin-left: 2px; }
 .legend { display: flex; flex-wrap: wrap; gap: 20px; font-size: 13px; color: var(--band-ink-2); margin: 16px 0 0; padding-left: 258px; }
@@ -115,8 +118,7 @@ nav .gh { flex: none; font-size: 15px; font-weight: 600; color: var(--ink); text
 .state.fail { color: #ff7b7b; } .state.fail::before { background: #ff7b7b; }
 .stats { font-size: 13px; color: var(--band-ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .stats b { color: var(--band-ink); font-weight: 600; }
-.think { margin: 12px 18px 0; font-size: 13px; line-height: 1.5; color: var(--band-ink-3); height: 58px; overflow: hidden; font-style: italic; mask-image: linear-gradient(to bottom, transparent, #000 50%); -webkit-mask-image: linear-gradient(to bottom, transparent, #000 50%); display: flex; flex-direction: column; justify-content: flex-end; }
-pre.code { margin: 12px 0 0; padding: 14px 18px; background: rgba(0, 0, 0, 0.28); border-top: 1px solid var(--band-line); font-size: 12px; line-height: 1.55; height: 300px; flex: none; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--band-line) transparent; white-space: pre; color: #d7dbe2; }
+pre.code { margin: 12px 0 0; padding: 14px 18px; background: rgba(0, 0, 0, 0.28); border-top: 1px solid var(--band-line); font-size: 12px; line-height: 1.55; height: 260px; flex: none; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--band-line) transparent; white-space: pre; color: #d7dbe2; }
 .note { margin-top: 22px; font-size: 14px; color: var(--band-ink-2); max-width: 820px; }
 
 /* Results */
@@ -137,12 +139,12 @@ pre.code { margin: 12px 0 0; padding: 14px 18px; background: rgba(0, 0, 0, 0.28)
 .foot { color: var(--ink-3); font-size: 14px; margin-top: 14px; }
 
 /* Guide */
-.tips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 48px; margin-top: 36px; }
+.tips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 32px; margin-top: 32px; }
 @media (max-width: 760px) { .tips { grid-template-columns: 1fr; } }
 .tips div { border-top: 1px solid var(--ink); padding: 18px 0 30px; }
 .tips p { color: var(--ink-2); margin-top: 8px; max-width: 520px; }
 .snip { position: relative; margin-top: 12px; }
-.snip pre { background: var(--soft); border-radius: 14px; padding: 22px 24px; font-size: 14px; line-height: 1.65; overflow-x: auto; margin: 0; }
+.snip pre { background: var(--soft); border-radius: 14px; padding: 22px 96px 22px 24px; font-size: 14px; line-height: 1.65; overflow-x: auto; margin: 0; }
 .copy { position: absolute; top: 10px; right: 10px; min-height: 36px; padding: 0 14px; font-size: 13px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); }
 .k { color: var(--accent); } .s { color: light-dark(#0a7d5a, #3fd0a0); } .c { color: var(--ink-3); }
 .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; }
@@ -161,18 +163,18 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 </div></nav>
 
 <header class="hero wrap" id="top">
-  <div class="meta">December 2026 · Benchmark · SambaCloud</div>
+  <div class="meta">gpt-oss-120b · December 2026</div>
   <h1>Thinking less made the coding agent 11x faster</h1>
-  <p class="lede">On SambaCloud, gpt-oss-120b on medium reasoning solved all 36 coding runs in a median 3.4 s each. On high it solved 23 and took 39 s. Planner + coder splits landed in between.</p>
+  <p class="lede">Same model on SambaCloud. Medium reasoning solved every task in 3.4&nbsp;s. High took 39&nbsp;s and solved fewer.</p>
   <div class="cta">
     <a class="pill dark" href="#race">Watch the race</a>
     <a class="pill light" href="https://github.com/zacharyr0th/plan-exec-bench">Code and raw results ↗</a>
   </div>
   <div class="figs" id="figs">
-    <div><b id="f-time"></b><span>median per task on medium</span></div>
-    <div><b id="f-solved"></b><span>runs solved, hidden tests</span></div>
+    <div><b id="f-time"></b><span>per task</span></div>
+    <div><b id="f-solved"></b><span>solved</span></div>
     <div><b id="f-cost"></b><span>per solved task</span></div>
-    <div><b id="f-tps"></b><span>decode tokens per second</span></div>
+    <div><b id="f-tps"></b><span>tokens / sec</span></div>
   </div>
 </header>
 
@@ -180,7 +182,7 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
   <div class="wrap">
     <div class="race-head">
       <div>
-        <h2>The same task, three ways</h2>
+        <h2>One task, three setups</h2>
         <p class="sub" id="task"></p>
       </div>
       <div class="controls">
@@ -190,9 +192,9 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
     </div>
     <div class="track" id="track"></div>
     <div class="legend">
-      <span><i style="background:var(--wait)"></i>Waiting for first token</span>
-      <span><i style="background:color-mix(in srgb, var(--l1) 40%, transparent)"></i>Thinking or planning</span>
-      <span><i style="background:var(--l1)"></i>Writing code</span>
+      <span><i style="background:var(--wait)"></i>Waiting</span>
+      <span><i style="background:color-mix(in srgb, var(--l1) 40%, transparent)"></i>Thinking</span>
+      <span><i style="background:var(--l1)"></i>Code</span>
     </div>
     <div class="lanes" id="lanes"></div>
     <p class="note" id="race-note"></p>
@@ -201,18 +203,16 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 
 <section id="results" class="band wrap">
   <h2>Medium beat every split on time and cost</h2>
-  <p class="sub" id="numbers-sub"></p>
-  <div class="res" id="res"></div>
-  <p class="foot">Bars show median seconds per task. Lower is better.</p>
+    <div class="res" id="res"></div>
+  <p class="foot">12 tasks × 3 runs, median seconds per task. Live SambaCloud prices.</p>
 </section>
 
 <section id="guide" class="band wrap" style="padding-top:0">
-  <h2>Four things to do on SambaCloud</h2>
+  <h2>What to do with it</h2>
   <div class="tips">
-    <div><h3>Start gpt-oss-120b on medium</h3><p>For small coding steps it was the fastest and cheapest setup and solved every task. High reasoning used 22x the output tokens and solved fewer.</p></div>
-    <div><h3>Let one model fix its own failures</h3><p>Feed failing test inputs back to the same model. That loop beat handing a plan from a bigger model to a smaller one.</p></div>
-    <div><h3>Watch for <code>finish_reason: "length"</code></h3><p>On high reasoning with a 16k cap, gpt-oss sometimes spent the whole budget thinking and returned no code. Raise <code>max_tokens</code> or lower the effort.</p></div>
-    <div><h3>Measure wait and speed apart</h3><p>SambaCloud returns <code>time_to_first_token</code> and decode tokens/s in <code>usage</code>. Decode held near 730 tok/s; the wait to start varied run to run.</p></div>
+    <div><h3>Start on medium</h3><p>Fastest, cheapest, and it solved everything.</p></div>
+    <div><h3>Retry with test failures</h3><p>One model fixing its own output beat a planner handoff.</p></div>
+    <div><h3>Check <code>finish_reason</code></h3><p>On high, gpt-oss can spend the whole budget thinking.</p></div>
   </div>
   <div class="snip"><button class="pill copy" data-copy="s1">Copy</button><pre id="s1"><span class="k">import</span> OpenAI <span class="k">from</span> <span class="s">"openai"</span>;
 
@@ -223,21 +223,19 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 
 <span class="k">const</span> res = <span class="k">await</span> client.chat.completions.create({
   model: <span class="s">"gpt-oss-120b"</span>,
-  reasoning_effort: <span class="s">"medium"</span>, <span class="c">// "high" thinks much longer on small tasks</span>
+  reasoning_effort: <span class="s">"medium"</span>,
   max_tokens: 16384,
   messages: [{ role: <span class="s">"user"</span>, content: task }],
 });
 
-<span class="k">if</span> (res.choices[0].finish_reason === <span class="s">"length"</span>) {
-  <span class="c">// ran out of tokens, possibly before writing any code</span>
-}</pre></div>
+<span class="k">if</span> (res.choices[0].finish_reason === <span class="s">"length"</span>) { <span class="c">/* out of tokens */</span> }</pre></div>
 </section>
 
 <section id="run" class="band wrap" style="padding-top:0">
   <div class="two">
     <div>
       <h2>Run it yourself</h2>
-      <p class="sub">Six setups, twelve tasks, three runs each, for about $1.40 of SambaCloud credit.</p>
+      <p class="sub">About $1.40 of credit.</p>
       <div class="snip"><button class="pill copy" data-copy="s2">Copy</button><pre id="s2">git clone https://github.com/zacharyr0th/plan-exec-bench
 cd plan-exec-bench &amp;&amp; bun install
 SAMBANOVA_API_KEY=... bun run bench
@@ -246,10 +244,8 @@ SAMBANOVA_API_KEY=... bun run record</pre></div>
     <div>
       <h2>Limits</h2>
       <ul class="limits">
-        <li>Twelve small, single-function tasks. A planner may pay off on large multi-file work, which this does not test.</li>
-        <li>No tool calls. SambaCloud's docs suggest high reasoning on gpt-oss-120b for tool use.</li>
-        <li>The 16k output cap is this benchmark's choice. The API allows more.</li>
-        <li>SambaCloud only. No comparison with other providers.</li>
+        <li>Small single-function tasks, no tool calls. Planners may win on big multi-file work.</li>
+        <li>SambaCloud only, 16k output cap.</li>
       </ul>
     </div>
   </div>
@@ -274,7 +270,7 @@ SAMBANOVA_API_KEY=... bun run record</pre></div>
   $("f-cost").textContent = `$${w.costPerSolved.toFixed(4)}`;
   $("f-tps").textContent = Math.round(w.decodeTps).toLocaleString();
 
-  $("task").innerHTML = `Task: <code>${esc(R.task.fn)}</code>, word wrap with hidden edge-case tests. Recorded live on SambaCloud, replayed at real speed.`;
+  $("task").innerHTML = `<code>${esc(R.task.fn)}</code> with hidden tests. Recorded live, replayed at real speed.`;
 
   // Rounds: open on the median run of the first lane.
   const order = R.rounds.map((r, i) => [r[0].ms, i]).sort((a, b) => a[0] - b[0]);
@@ -307,20 +303,20 @@ SAMBANOVA_API_KEY=... bun run record</pre></div>
       <div class="trow">
         <div class="who"><span class="dot" style="background:${colors[i]}"></span><div><b>${esc(lane.label.split(", reasoning")[0])}</b><small>${esc(lane.label.includes(", reasoning") ? "reasoning" + lane.label.split(", reasoning")[1] : models(lane))}</small></div></div>
         <div class="lane-bar"><div class="end" style="left:calc(${(lane.ms / maxMs) * 100}% - 2px)"></div><div class="fill"></div></div>
-        <div class="clock"><span class="t">0.0</span><small>s</small></div>
+        <div class="clock"><span class="place"></span><span class="t">0.0</span><small>s</small></div>
       </div>`).join("");
     $("lanes").innerHTML = lanes.map((lane, i) => `
       <div class="lane" style="--c:${colors[i]}">
-        <div class="lane-top"><div class="state">Waiting for first token</div><div class="stats"><b class="tok">0</b> tok · <b class="tps">–</b> tok/s</div></div>
-        <div class="think"></div>
+        <div class="lane-top"><div class="state">Waiting for first token</div><div class="stats"><b class="tok">0</b> tokens</div></div>
         <pre class="code" aria-label="${esc(lane.label)} code"></pre>
       </div>`).join("");
     const rows = [...$("track").children], panels = [...$("lanes").children];
+    const rank = lanes.map((l, i) => [l.ms, i]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
     const views = lanes.map((lane, i) => ({
       lane, color: colors[i], calls: analyze(lane), idx: 0,
-      t: rows[i].querySelector(".t"), fill: rows[i].querySelector(".fill"),
-      state: panels[i].querySelector(".state"), tok: panels[i].querySelector(".tok"), tps: panels[i].querySelector(".tps"),
-      think: panels[i].querySelector(".think"), code: panels[i].querySelector("pre.code"),
+      t: rows[i].querySelector(".t"), place: rows[i].querySelector(".place"), placed: false, fill: rows[i].querySelector(".fill"),
+      state: panels[i].querySelector(".state"), tok: panels[i].querySelector(".tok"),
+      think: null, code: panels[i].querySelector("pre.code"),
       thinkText: "", codeText: "", tokens: 0, callChars: 0, call: -1,
     }));
 
@@ -351,8 +347,7 @@ SAMBANOVA_API_KEY=... bun run record</pre></div>
             if (c.ev.role === "plan" && e.type === "text") v.state.textContent = "Writing the plan";
           } else if (e.type === "done") {
             v.tokens = v.calls.slice(0, v.call + 1).reduce((a, x) => a + (x.done?.completion ?? 0), 0);
-            if (e.tps) v.tps.textContent = Math.round(e.tps);
-            if (v.calls[v.call].ev.role === "code") v.state.textContent = e.finish === "length" ? "Out of tokens" : "Running hidden tests";
+                        if (v.calls[v.call].ev.role === "code") v.state.textContent = e.finish === "length" ? "Out of tokens" : "Running hidden tests";
           } else if (e.type === "test") {
             const ok = !e.error && e.passed === e.total;
             v.state.textContent = ok ? `Passed ${e.passed}/${e.total} tests` : e.error ? `Failed: ${e.error}` : `Failed ${e.total - e.passed}/${e.total} tests`;
@@ -363,8 +358,7 @@ SAMBANOVA_API_KEY=... bun run record</pre></div>
         const t = done ? v.lane.ms : now;
         v.t.textContent = fmt(t / 1000);
         v.tok.textContent = v.tokens.toLocaleString();
-        v.think.textContent = v.thinkText;
-        const code = v.codeText.replace(/^```\w*\n?/, "").replace(/```\s*$/, "");
+                const code = v.codeText.replace(/^```\w*\n?/, "").replace(/```\s*$/, "");
         if (code !== v.code.textContent) { v.code.textContent = code; v.code.scrollTop = done ? 0 : v.code.scrollHeight; }
         const segs = [];
         for (const c of v.calls) {
@@ -377,6 +371,7 @@ SAMBANOVA_API_KEY=... bun run record</pre></div>
         }
         v.fill.innerHTML = segs.map(([w, bg]) => `<span style="width:${(w / maxMs) * 100}%;background:${bg}"></span>`).join("");
         if (!done) running = true;
+        else if (!v.placed) { v.placed = true; const k = rank.indexOf(views.indexOf(v)); v.place.textContent = ["1st", "2nd", "3rd"][k]; v.place.className = "place on" + (k === 0 ? " first" : ""); }
       }
       if (running) timer = requestAnimationFrame(tick);
     };
@@ -385,11 +380,10 @@ SAMBANOVA_API_KEY=... bun run record</pre></div>
   $("play").onclick = play;
 
   const rng = (id) => { const xs = R.rounds.map((r) => r.find((l) => l.id === id)?.ms / 1000).filter(Boolean); return `${fmt(Math.min(...xs))} to ${fmt(Math.max(...xs))} s`; };
-  $("race-note").textContent = `Each lane was recorded separately, ${R.rounds.length} times, on ${new Date(R.recorded).toLocaleDateString("en-US", { month: "short", day: "numeric" })}. Across runs: medium ${rng("oss-medium")}, the split ${rng("glm-plan-flash")}, high ${rng("oss-solo")}. The page opens on the median run.`;
+  $("race-note").textContent = `Medium finished first in all ${R.rounds.length} recorded runs (${rng("oss-medium")}). Opens on the median run.`;
 
   // Results
-  $("numbers-sub").textContent = `${DATA.tasks} tasks, ${DATA.runs} runs each, up to 3 tries per task with test failures fed back. Live prices from SambaCloud's model list.`;
-  const max = Math.max(...S.map((s) => s.medianSec));
+    const max = Math.max(...S.map((s) => s.medianSec));
   const split = (label) => { const m = label.match(/^(.*?), (.*)$/); return m ? [m[1], m[2]] : [label, ""]; };
   $("res").innerHTML = `<div class="rrow head"><div>Setup</div><div class="bw">Median time</div><div class="r">Solved</div><div class="r">Per solved</div><div class="r tok">Output tokens</div></div>` +
     S.map((s) => { const [a, b] = split(s.label); return `
