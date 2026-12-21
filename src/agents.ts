@@ -38,7 +38,7 @@ export const PLANNER_SYSTEM = `You plan for a fast coding model that will write 
 Read the task and reply with a short plan: the approach in one or two lines, then every edge case the hidden tests will likely check, as terse bullets.
 At most 150 words. No code.`;
 
-const CODE_TOKENS = 16384;
+const CODE_TOKENS = Number(process.env.CODE_TOKENS ?? 16384);
 
 export type Call = { role: "plan" | "code"; model: string; usage: Usage; wallMs: number };
 
