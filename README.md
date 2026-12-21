@@ -16,13 +16,16 @@ bun run bench --runs 3         # repeat to see variance
 bun run bench --setups glm-solo,glm-plan-flash --tasks csv,glob
 ```
 
+`CODE_TOKENS=65536 bun src/cap.ts` reruns high reasoning on the tasks it missed with a bigger output budget.
+
 `--merge` keeps the other setups from the last run and replaces only the ones you name. Results go to `results/latest.md`, `results/latest.json` and `results/report.html`. `bun run report` redraws them without calling the API. A full 3-run pass of all 6 setups costs about $1.40.
 
 ## Results (Dec 20, 2026, 3 runs)
 
 - **The split did not pay off.** GLM-5.3 planning for M3.1-Flash solved 35/36 against 36/36 for GLM-5.3 alone, at 1.3x the cost and 3.7x the time. With gemma-4 planning it solved 36/36 but cost 3x more than Flash alone.
 - **gpt-oss-120b on medium reasoning won everything:** 36/36, 3.4 s median, $0.0007 per task, 735 tokens/s.
-- **The same model on high reasoning solved 23/36.** On 4 tasks it spent all 16,384 tokens thinking and never wrote code: 22x the output tokens, 30x the cost.
+- **The same model on high reasoning solved 23/36 under a 16,384-token output cap per attempt.** That cap is this benchmark's setting, not a SambaCloud limit. 10 of the 13 misses used all of it thinking and never wrote code; the other 3 were wrong answers (csv, 7/8 tests). High used 22x the output tokens and 30x the cost.
+- **With a 64k cap, high solved 4 of the 5 tasks it had missed, at about 4 minutes per task** (one run each, Dec 21, `results/cap/65536.json`). More thinking can get there; it costs the agent loop its speed.
 - On small tasks with clear specs, the planning step is overhead. Speed is best spent making one model answer fast, not adding a model in front of it.
 
 Full numbers: [results/latest.md](results/latest.md). Chart: `results/report.html`.
@@ -53,4 +56,4 @@ Full numbers: [results/latest.md](results/latest.md). Chart: `results/report.htm
 
 ## Limits
 
-Small single-function tasks, temperature 0, one region, one day. Agent work on a real codebase has longer context and more files, where a plan may matter more. Add tasks in `src/tasks.ts` with a reference solution in `tasks/reference.ts`.
+Small single-function tasks, no tool calls, temperature 0, one region, one day. Output is capped at 16,384 tokens per attempt, which limits high reasoning most. Agent work on a real codebase has longer context and more files, where a plan may matter more. Add tasks in `src/tasks.ts` with a reference solution in `tasks/reference.ts`.
