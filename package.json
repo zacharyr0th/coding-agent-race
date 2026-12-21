@@ -1,0 +1,18 @@
+{
+  "name": "plan-exec-bench",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Does a planner + fast executor beat one model? Measured on SambaCloud.",
+  "type": "module",
+  "scripts": {
+    "bench": "bun src/bench.ts",
+    "report": "bun src/report.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "check": "bun run typecheck && bun run test"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.0",
+    "typescript": "7.0.2"
+  }
+}

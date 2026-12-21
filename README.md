@@ -1,0 +1,50 @@
+# plan-exec-bench
+
+Does a strong planner plus a fast executor beat one model working alone? Measured on SambaCloud.
+
+Coding-agent guides recommend splitting the work: a frontier model plans, a fast cheap model writes the code. This repo checks that claim with numbers: tasks solved, time, tokens and cost, on the same tasks, same API, same day.
+
+## Run it
+
+```bash
+bun install
+export SAMBANOVA_API_KEY=...   # https://cloud.sambanova.ai/apis
+bun run bench                  # 6 setups x 12 tasks
+bun run bench --runs 3         # repeat to see variance
+bun run bench --setups glm-solo,glm-plan-flash --tasks csv,glob
+```
+
+`--merge` keeps the other setups from the last run and replaces only the ones you name. Results go to `results/latest.md`, `results/latest.json` and `results/report.html`. `bun run report` redraws them without calling the API. A full 3-run pass costs about $0.50.
+
+## Results (Dec 20, 2026, 3 runs)
+
+- **The split did not pay off.** GLM-5.3 planning for M3.1-Flash solved 35/36 against 36/36 for GLM-5.3 alone, at 1.3x the cost and 3.7x the time. With gemma-4 planning it solved 36/36 but cost 3x more than Flash alone.
+- **gpt-oss-120b on medium reasoning won everything:** 36/36, 3.4 s median, $0.0007 per task, 735 tokens/s.
+- **The same model on high reasoning solved 23/36.** On 4 tasks it spent all 16,384 tokens thinking and never wrote code: 22x the output tokens, 30x the cost.
+- On small tasks with clear specs, the planning step is overhead. Speed is best spent making one model answer fast, not adding a model in front of it.
+
+Full numbers: [results/latest.md](results/latest.md). Chart: `results/report.html`.
+
+## Setups
+
+| id | Planner | Writes the code |
+| --- | --- | --- |
+| `glm-solo` | none | GLM-5.3 (reasoning high) |
+| `oss-solo` | none | gpt-oss-120b (reasoning high) |
+| `oss-medium` | none | gpt-oss-120b (reasoning medium) |
+| `flash-solo` | none | MiniMax-M3.1-Flash |
+| `glm-plan-flash` | GLM-5.3 | MiniMax-M3.1-Flash |
+| `gemma-plan-flash` | gemma-4-31B | MiniMax-M3.1-Flash |
+
+## How it works
+
+- 12 tasks (`src/tasks.ts`): duration parsing, interval merging, an expression evaluator, SemVer precedence, CSV, globs, topological sort, word wrap, LRU, Roman numerals, a token bucket, object flattening. Each has hidden edge-case tests; the model sees only the spec and a few examples.
+- The coder gets up to 3 tries. After a failure it sees the failing inputs, expected and actual values, like a developer reading test output.
+- In a split setup the planner writes one short plan (at most 150 words, no code). The executor does every try and every fix; the planner never sees failures.
+- Every reference solution in `tasks/reference.ts` passes its hidden tests (`bun test`), so a failure is the model's, not the test's.
+- Cost uses live prices from `GET /v1/models`. Speed fields (time to first token, decode tokens/s) come from SambaCloud's usage block.
+- Generated code runs in a separate Bun process in a temp folder, with a 10 s limit and no environment beyond `PATH`, so it cannot read your key. It still runs on your machine: read the tasks before pointing this at other models.
+
+## Limits
+
+Small single-function tasks, temperature 0, one region, one day. Agent work on a real codebase has longer context and more files, where a plan may matter more. Add tasks in `src/tasks.ts` with a reference solution in `tasks/reference.ts`.
