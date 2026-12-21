@@ -1,0 +1,223 @@
+[
+  {
+    "task": "duration",
+    "setup": "oss-solo",
+    "run": 0,
+    "passed": true,
+    "firstTry": false,
+    "attempts": 2,
+    "wallMs": 226677.756208,
+    "loc": 66,
+    "calls": [
+      {
+        "role": "code",
+        "model": "gpt-oss-120b",
+        "usage": {
+          "prompt": 283,
+          "cached": 0,
+          "completion": 65536,
+          "reasoning": 65534,
+          "ttft": 1.253176212310791,
+          "tps": 586.0105216920451
+        },
+        "wallMs": 113917.329208
+      },
+      {
+        "role": "code",
+        "model": "gpt-oss-120b",
+        "usage": {
+          "prompt": 324,
+          "cached": 0,
+          "completion": 64253,
+          "reasoning": 63593,
+          "ttft": 1.8812990188598633,
+          "tps": 588.9671612375032
+        },
+        "wallMs": 112691.695167
+      }
+    ],
+    "code": "export function parseDuration(input: string): number {\n    if (!input) throw new Error('Invalid duration');\n\n    const unitToSeconds: Record<string, number> = {\n        d: 86400,\n        h: 3600,\n        m: 60,\n        s: 1,\n        ms: 0.001,\n    };\n    const unitOrder: Record<string, number> = {\n        d: 0,\n        h: 1,\n        m: 2,\n        s: 3,\n        ms: 4,\n    };\n    const isDigit = (ch: string) => ch >= '0' && ch <= '9';\n\n    let i = 0;\n    const n = input.length;\n    let total = 0;\n    let lastIdx = -1;\n    const seen = new Set<string>();\n\n    while (i < n) {\n        // No leading or multiple spaces\n        if (input[i] === ' ') throw new Error('Invalid duration');\n\n        // Parse number (must start with a digit)\n        const startNum = i;\n        if (!isDigit(input[i])) throw new Error('Invalid duration');\n        while (i < n && isDigit(input[i])) i++;\n        if (i < n && input[i] === '.') {\n            i++;\n            if (i >= n || !isDigit(input[i])) throw new Error('Invalid duration');\n            while (i < n && isDigit(input[i])) i++;\n        }\n        const numStr = input.slice(startNum, i);\n        const value = Number(numStr);\n        if (!Number.isFinite(value)) throw new Error('Invalid duration');\n\n        // Parse unit\n        if (i >= n) throw new Error('Invalid duration');\n        let unit: string;\n        if (input[i] === 'm' && i + 1 < n && input[i + 1] === 's') {\n            unit = 'ms';\n            i += 2;\n        } else {\n            const ch = input[i];\n            if (ch === 'd' || ch === 'h' || ch === 'm' || ch === 's') {\n                unit = ch;\n                i++;\n            } else {\n                throw new Error('Invalid duration');\n            }\n        }\n\n        // Validate unit order and uniqueness\n        if (seen.has(unit)) throw new Error('Invalid duration');\n        const idx = unitOrder[unit];\n        if (idx <= lastIdx) throw new Error('Invalid duration');\n        seen.add(unit);\n        lastIdx = idx;\n\n        total += value * unitToSeconds[unit];\n\n        // After unit: end, single space, or next part (digit)\n        if (i === n) break;\n        if (input[i] === ' ') {\n            i++;\n            if (i === n) throw new Error('Invalid duration'); // trailing space\n            if (input[i] === ' ') throw new Error('Invalid duration'); // multiple spaces\n        } else if (!isDigit(input[i])) {\n            throw new Error('Invalid duration');\n        }\n        // Loop continues for next part\n    }\n\n    return total;\n}\n",
+    "tests": {
+      "passed": 15,
+      "total": 15,
+      "failures": []
+    }
+  },
+  {
+    "task": "csv",
+    "setup": "oss-solo",
+    "run": 0,
+    "passed": true,
+    "firstTry": false,
+    "attempts": 2,
+    "wallMs": 229314.64450000002,
+    "loc": 71,
+    "calls": [
+      {
+        "role": "code",
+        "model": "gpt-oss-120b",
+        "usage": {
+          "prompt": 247,
+          "cached": 0,
+          "completion": 65536,
+          "reasoning": 65534,
+          "ttft": 0.1257925033569336,
+          "tps": 586.0498307899113
+        },
+        "wallMs": 112933.088791
+      },
+      {
+        "role": "code",
+        "model": "gpt-oss-120b",
+        "usage": {
+          "prompt": 288,
+          "cached": 0,
+          "completion": 3353,
+          "reasoning": 2870,
+          "ttft": 111.68457698822021,
+          "tps": 749.6535485048154
+        },
+        "wallMs": 116339.730042
+      }
+    ],
+    "code": "export function parseCSV(text: string): string[][] {\n    const rows: string[][] = [];\n    let row: string[] = [];\n    let field = '';\n    let inQuotes = false;\n    let i = 0;\n    const len = text.length;\n    let lastCharWasNewline = false;\n\n    while (i < len) {\n        const char = text[i];\n\n        if (inQuotes) {\n            if (char === '\"') {\n                // Escaped quote?\n                if (i + 1 < len && text[i + 1] === '\"') {\n                    field += '\"';\n                    i += 2;\n                    continue;\n                } else {\n                    // End of quoted field\n                    inQuotes = false;\n                    i++;\n                    continue;\n                }\n            } else {\n                // Anything inside quotes (including commas and newlines)\n                field += char;\n                i++;\n                continue;\n            }\n        } else {\n            // Not inside quotes\n            if (char === ',') {\n                row.push(field);\n                field = '';\n                i++;\n                lastCharWasNewline = false;\n                continue;\n            } else if (char === '\\r') {\n                // Handle CRLF or solitary CR as newline\n                if (i + 1 < len && text[i + 1] === '\\n') {\n                    i += 2;\n                } else {\n                    i++;\n                }\n                row.push(field);\n                field = '';\n                rows.push(row);\n                row = [];\n                lastCharWasNewline = true;\n                continue;\n            } else if (char === '\\n') {\n                i++;\n                row.push(field);\n                field = '';\n                rows.push(row);\n                row = [];\n                lastCharWasNewline = true;\n                continue;\n            } else if (char === '\"') {\n                // Start quoted field\n                inQuotes = true;\n                i++;\n                continue;\n            } else {\n                field += char;\n                i++;\n                lastCharWasNewline = false;\n                continue;\n            }\n        }\n    }\n\n    // Final record (if not terminated by newline)\n    if (!lastCharWasNewline && text.length > 0) {\n        row.push(field);\n        if (row.length > 0) rows.push(row);\n    }\n\n    return rows;\n}\n",
+    "tests": {
+      "passed": 8,
+      "total": 8,
+      "failures": []
+    }
+  },
+  {
+    "task": "glob",
+    "setup": "oss-solo",
+    "run": 0,
+    "passed": false,
+    "firstTry": false,
+    "attempts": 3,
+    "wallMs": 228973.725875,
+    "loc": 0,
+    "calls": [
+      {
+        "role": "code",
+        "model": "gpt-oss-120b",
+        "usage": {
+          "prompt": 235,
+          "cached": 0,
+          "completion": 65536,
+          "reasoning": 65534,
+          "ttft": 0.1257925033569336,
+          "tps": 586.0502456238429
+        },
+        "wallMs": 112854.407125
+      },
+      {
+        "role": "code",
+        "model": "gpt-oss-120b",
+        "usage": {
+          "prompt": 276,
+          "cached": 0,
+          "completion": 65536,
+          "reasoning": 65534,
+          "ttft": 0.06171607971191406,
+          "tps": 587.3756918420561
+        },
+        "wallMs": 112468.57083299999
+      },
+      {
+        "role": "code",
+        "model": "gpt-oss-120b",
+        "usage": {
+          "prompt": 317,
+          "cached": 0,
+          "completion": 1248,
+          "reasoning": 1246,
+          "ttft": 1.524205207824707,
+          "tps": 737.0372430679807
+        },
+        "wallMs": 3650.0827500000014
+      }
+    ],
+    "code": "\n",
+    "tests": {
+      "passed": 0,
+      "total": 12,
+      "failures": [],
+      "error": "the reply had no code"
+    }
+  },
+  {
+    "task": "wrap",
+    "setup": "oss-solo",
+    "run": 0,
+    "passed": true,
+    "firstTry": true,
+    "attempts": 1,
+    "wallMs": 18878.249042,
+    "loc": 50,
+    "calls": [
+      {
+        "role": "code",
+        "model": "gpt-oss-120b",
+        "usage": {
+          "prompt": 265,
+          "cached": 0,
+          "completion": 13033,
+          "reasoning": 12678,
+          "ttft": 0.10651612281799316,
+          "tps": 729.8738346090196
+        },
+        "wallMs": 18791.5595
+      }
+    ],
+    "code": "export function wordWrap(text: string, width: number): string[] {\n    if (!Number.isFinite(width) || width <= 0) {\n        return [];\n    }\n    width = Math.floor(width);\n    const words = text.split(/\\s+/).filter(w => w.length > 0);\n    const lines: string[] = [];\n    let currentLine = \"\";\n    let currentLen = 0;\n\n    for (const word of words) {\n        if (word.length > width) {\n            if (currentLine) {\n                lines.push(currentLine);\n                currentLine = \"\";\n                currentLen = 0;\n            }\n            let i = 0;\n            while (i < word.length) {\n                const chunk = word.slice(i, i + width);\n                i += width;\n                if (i < word.length) {\n                    // Not the last chunk: push as a full line.\n                    lines.push(chunk);\n                } else {\n                    // Last chunk.\n                    if (chunk.length === width) {\n                        lines.push(chunk);\n                    } else {\n                        currentLine = chunk;\n                        currentLen = chunk.length;\n                    }\n                }\n            }\n        } else {\n            if (!currentLine) {\n                currentLine = word;\n                currentLen = word.length;\n            } else if (currentLen + 1 + word.length <= width) {\n                currentLine += \" \" + word;\n                currentLen += 1 + word.length;\n            } else {\n                lines.push(currentLine);\n                currentLine = word;\n                currentLen = word.length;\n            }\n        }\n    }\n\n    if (currentLine) {\n        lines.push(currentLine);\n    }\n\n    return lines;\n}\n",
+    "tests": {
+      "passed": 8,
+      "total": 8,
+      "failures": []
+    }
+  },
+  {
+    "task": "flatten",
+    "setup": "oss-solo",
+    "run": 0,
+    "passed": true,
+    "firstTry": false,
+    "attempts": 2,
+    "wallMs": 235556.620334,
+    "loc": 39,
+    "calls": [
+      {
+        "role": "code",
+        "model": "gpt-oss-120b",
+        "usage": {
+          "prompt": 242,
+          "cached": 0,
+          "completion": 65536,
+          "reasoning": 65534,
+          "ttft": 111.99806499481201,
+          "tps": 586.0500681948004
+        },
+        "wallMs": 224839.394917
+      },
+      {
+        "role": "code",
+        "model": "gpt-oss-120b",
+        "usage": {
+          "prompt": 283,
+          "cached": 0,
+          "completion": 6184,
+          "reasoning": 5858,
+          "ttft": 2.154200315475464,
+          "tps": 746.7892575198898
+        },
+        "wallMs": 10676.37050000002
+      }
+    ],
+    "code": "export function flattenObject(obj: Record<string, unknown>): Record<string, unknown> {\n    const result: Record<string, unknown> = {};\n\n    function recurse(value: unknown, path: string): void {\n        if (Array.isArray(value)) {\n            if (value.length === 0) {\n                result[path] = [];\n                return;\n            }\n            for (let i = 0; i < value.length; i++) {\n                const newPath = `${path}[${i}]`;\n                recurse(value[i], newPath);\n            }\n            return;\n        }\n\n        if (isPlainObject(value)) {\n            const keys = Object.keys(value);\n            if (keys.length === 0) {\n                result[path] = {};\n                return;\n            }\n            for (const key of keys) {\n                const newPath = path ? `${path}.${key}` : key;\n                recurse((value as Record<string, unknown>)[key], newPath);\n            }\n            return;\n        }\n\n        // Primitive, null, undefined, function, Date, etc.\n        result[path] = value;\n    }\n\n    for (const key of Object.keys(obj)) {\n        recurse(obj[key], key);\n    }\n\n    return result;\n}\n\nfunction isPlainObject(value: unknown): value is Record<string, unknown> {\n    if (typeof value !== 'object' || value === null) return false;\n    if (Array.isArray(value)) return false;\n    const proto = Object.getPrototypeOf(value);\n    return proto === Object.prototype || proto === null;\n}\n",
+    "tests": {
+      "passed": 6,
+      "total": 6,
+      "failures": []
+    }
+  }
+]
