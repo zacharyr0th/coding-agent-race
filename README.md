@@ -24,15 +24,16 @@ bun run bench --setups glm-solo,glm-plan-flash --tasks csv,glob
 
 - **The split did not pay off.** GLM-5.3 planning for M3.1-Flash solved 35/36 against 36/36 for GLM-5.3 alone, at 1.3x the cost and 3.7x the time. With gemma-4 planning it solved 36/36 but cost 3x more than Flash alone.
 - **gpt-oss-120b on medium reasoning won everything:** 36/36, 3.4 s median, $0.0007 per task, 735 tokens/s.
-- **The same model on high reasoning solved 23/36 under a 16,384-token output cap per attempt.** That cap is this benchmark's setting, not a SambaCloud limit. 10 of the 13 misses used all of it thinking and never wrote code; the other 3 were wrong answers (csv, 7/8 tests). High used 22x the output tokens and 30x the cost.
-- **With a 64k cap, high solved 4 of the 5 tasks it had missed, at about 4 minutes per task** (one run each, Dec 21, `results/cap/65536.json`). More thinking can get there; it costs the agent loop its speed.
+- **The same model on high reasoning solved 23/36 under a 16,384-token output cap per attempt.** That cap is this benchmark's setting, not a SambaCloud limit. 10 of the 13 misses used all of it thinking and never wrote code; the other 3 were wrong answers (csv, 7/8 tests). High used 22x the output tokens and 30x the cost per solved task. Its 39 s median includes those capped attempts; on the runs it solved, its median was 8.4 s.
+- **With a 64k cap, high solved 4 of the 5 tasks it had missed, three of them in about 4 minutes each** (one run each, Dec 21, `results/cap/65536.json`). A bigger cap makes high slower, so the 11x gap is conservative. More thinking can get there; it costs the agent loop its speed.
+- `max_tokens` counts reasoning tokens too: a capped call returns `finish_reason: "length"` with no code.
 - On small tasks with clear specs, the planning step is overhead. Speed is best spent making one model answer fast, not adding a model in front of it.
 
 Full numbers: [results/latest.md](results/latest.md). Chart: `results/report.html`.
 
 ## The race replay
 
-`bun run record` streams one task through three setups from SambaCloud, with a timestamp on every chunk, three times, and writes `docs/replay.json`. `bun run site` builds `docs/index.html` from `site/template.html` with that replay and the benchmark summary inlined, so the page needs no server. Lanes are recorded one at a time so no lane waits on another; the page plays them side by side.
+`bun run record` streams one task through three setups from SambaCloud, with a timestamp on every chunk, three times, and writes `docs/replay.json`. `bun run site` builds `docs/index.html` from `site/template.html` with that replay and the benchmark summary inlined, so the page needs no server. Lanes are recorded one at a time so no lane waits on another; the page plays them side by side. The replay was recorded about 5 hours after the benchmark, and runs vary: in it, high solved wordWrap in 13,033 tokens every time, while in the benchmark it hit the 16k cap on wordWrap in all 3 runs.
 
 ## Setups
 
