@@ -4,145 +4,217 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fast coding agents on SambaCloud</title>
-<meta name="description" content="A measured guide: one fast model that thinks less beat a planner + executor split on SambaCloud.">
+<meta name="description" content="On SambaCloud, gpt-oss-120b on medium reasoning solved every coding task 11x faster than on high, and beat planner + executor splits on time and cost.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root {
-  color-scheme: light;
-  --bg: #ffffff; --panel: #f7f7f5; --line: #e4e4e0; --ink: #191919; --ink-2: #666666; --ink-3: #8f8f8a;
-  --code-bg: #fbfbfa;
-  --s1: #257de0; --s2: #f47230; --s3: #00b894;
-  --wait: #d9d9d4; --pass: #0f7a2a; --fail: #c62f30;
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #0e1116);
+  --ink: light-dark(#0b0b0c, #eef0f3);
+  --ink-2: light-dark(#55575c, #a3a8b1);
+  --ink-3: light-dark(#8a8d93, #6f7580);
+  --line: light-dark(#e6e7ea, #252a33);
+  --soft: light-dark(#f4f5f7, #161a21);
+  --accent: light-dark(#0a5cff, #5b8cff);
+  --win: light-dark(#257de0, #338ced);
+  --pass: light-dark(#0f7a2a, #3cc45a);
+  --fail: light-dark(#c62f30, #eb6263);
+  /* The race band is dark in both themes. */
+  --band: #0e1116; --band-2: #161b24; --band-line: #262c37; --band-ink: #eef0f3; --band-ink-2: #9aa1ad; --band-ink-3: #69707c;
+  --l1: #338ced; --l2: #e76624; --l3: #00a888; --wait: #3a404b;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --bg: #141414; --panel: #1d1d1c; --line: #2f2f2d; --ink: #efefef; --ink-2: #9c9c9c; --ink-3: #75756f;
-    --code-bg: #181817;
-    --s1: #338ced; --s2: #e76624; --s3: #00a888;
-    --wait: #3a3a37; --pass: #3cc45a; --fail: #eb6263;
-  }
-}
-* { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
-main { max-width: 1040px; margin: 0 auto; padding: 48px 24px 80px; }
-a { color: var(--s1); }
-h1 { font-size: 40px; line-height: 1.1; letter-spacing: -0.02em; margin: 0 0 12px; }
-h2 { font-size: 24px; letter-spacing: -0.01em; margin: 64px 0 8px; }
-h3 { font-size: 16px; margin: 0; }
-p { margin: 0 0 12px; max-width: 680px; }
-.by { color: var(--ink-2); font-size: 14px; margin-bottom: 28px; }
-.lede { font-size: 20px; line-height: 1.45; max-width: 760px; }
-.lede b { font-weight: 650; }
-.muted { color: var(--ink-2); }
-.small { font-size: 13px; }
-code, pre, .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
-code { font-size: 0.9em; }
+@media (prefers-color-scheme: dark) { :root { --band: #07090c; } #race { border-block: 1px solid var(--line); } }
+* { box-sizing: border-box; min-width: 0; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 72px; scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 Figtree, system-ui, -apple-system, "Segoe UI", sans-serif; overflow-x: clip; }
+a { color: var(--accent); text-underline-offset: 3px; }
+code, pre { font-family: var(--mono); }
+code { font-size: 0.88em; overflow-wrap: anywhere; }
+h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
+h2 { font-size: clamp(28px, 3.6vw, 40px); line-height: 1.1; font-weight: 700; max-width: 820px; }
+h3 { font-size: 18px; line-height: 1.3; font-weight: 700; letter-spacing: -0.01em; }
+p { margin: 0; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-left: max(5vw, 16px); padding-right: max(5vw, 16px); }
+.band { padding-block: clamp(48px, 7vw, 96px); }
+.sub { color: var(--ink-2); max-width: 680px; margin-top: 14px; }
 
-/* Race */
-.race-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 28px 0 14px; }
-.task { flex: 1 1 380px; font-size: 14px; color: var(--ink-2); }
-.task code { color: var(--ink); }
+/* Nav */
+nav { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: saturate(1.4) blur(12px); -webkit-backdrop-filter: saturate(1.4) blur(12px); border-bottom: 1px solid var(--line); }
+nav .wrap { display: flex; align-items: center; gap: 24px; height: 56px; }
+nav .name { font-weight: 800; letter-spacing: -0.01em; color: var(--ink); text-decoration: none; flex: none; }
+nav .links { display: flex; gap: 22px; overflow-x: auto; scrollbar-width: none; flex: 1; }
+nav .links a { color: var(--ink-2); text-decoration: none; font-size: 15px; flex: none; }
+nav .links a:hover { color: var(--ink); }
+nav .gh { flex: none; font-size: 15px; font-weight: 600; color: var(--ink); text-decoration: none; }
+@media (max-width: 560px) { nav .gh { display: none; } }
+
+/* Hero */
+.hero { text-align: center; padding-top: clamp(56px, 9vw, 112px); padding-bottom: clamp(36px, 5vw, 56px); }
+.meta { color: var(--ink-2); font-size: 15px; }
+.hero h1 { font-size: clamp(38px, 6.2vw, 68px); line-height: 1.03; font-weight: 800; letter-spacing: -0.035em; margin: 18px auto 0; max-width: 900px; text-wrap: balance; }
+.hero .lede { font-size: clamp(18px, 2vw, 21px); line-height: 1.5; color: var(--ink-2); max-width: 680px; margin: 20px auto 0; text-wrap: pretty; }
+.cta { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 20px; border-radius: 999px; font: 600 15px/1 Figtree, system-ui, sans-serif; text-decoration: none; border: 0; cursor: pointer; }
+.pill.dark { background: var(--ink); color: var(--bg); }
+.pill.light { background: var(--soft); color: var(--ink); }
+.pill:hover { filter: brightness(1.08); }
+.pill:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Key figures */
+.figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line); margin-top: clamp(40px, 6vw, 72px); }
+.figs div { padding: 22px 20px 0 0; }
+.figs div + div { padding-left: 20px; border-left: 1px solid var(--line); }
+.figs b { display: block; font-size: clamp(34px, 4.4vw, 54px); line-height: 1; font-weight: 700; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
+.figs span { display: block; color: var(--ink-2); font-size: 15px; margin-top: 10px; line-height: 1.4; }
+@media (max-width: 760px) { .figs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .figs div:nth-child(3) { padding-left: 0; border-left: 0; } .figs div:nth-child(n+3) { margin-top: 22px; } }
+
+/* Race band */
+#race { background: var(--band); color: var(--band-ink); }
+#race h2 { color: var(--band-ink); }
+#race .sub { color: var(--band-ink-2); }
+#race code { color: var(--band-ink); }
+.race-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 20px; }
 .controls { display: flex; gap: 8px; align-items: center; }
-button { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); padding: 7px 14px; border-radius: 8px; cursor: pointer; }
-button:hover { border-color: var(--ink-3); }
-button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
-button[aria-pressed="true"] { border-color: var(--ink); font-weight: 600; }
-.seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-.seg button { border: 0; border-radius: 0; background: transparent; padding: 7px 11px; }
-.seg button + button { border-left: 1px solid var(--line); }
-.seg button[aria-pressed="true"] { background: var(--panel); }
-.lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-@media (max-width: 860px) { .lanes { grid-template-columns: 1fr; } }
-.lane { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); display: flex; flex-direction: column; min-width: 0; }
-.lane-top { padding: 14px 14px 10px; }
-.lane-name { display: flex; align-items: center; gap: 8px; }
-.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
-.lane-sub { font-size: 13px; color: var(--ink-2); margin-top: 2px; min-height: 20px; }
-.clock { font-size: 34px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; margin-top: 8px; }
-.clock small { font-size: 15px; font-weight: 500; color: var(--ink-2); }
-.state { font-size: 14px; font-weight: 600; min-height: 22px; }
-.state.pass { color: var(--pass); }
-.state.fail { color: var(--fail); }
-.stats { display: flex; gap: 14px; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; margin-top: 2px; }
-.stats b { color: var(--ink); font-weight: 600; }
-.bar { position: relative; height: 10px; margin: 12px 14px 0; border-radius: 5px; background: transparent; }
-.bar .track { position: absolute; inset: 0; border-radius: 5px; background: var(--line); opacity: 0.6; }
-.bar .fill { position: absolute; top: 0; bottom: 0; left: 0; display: flex; gap: 2px; overflow: hidden; border-radius: 5px; }
-.bar .fill span { height: 100%; flex: none; }
-.legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: var(--ink-2); margin: 10px 0 0; }
-.legend i { display: inline-block; width: 18px; height: 8px; border-radius: 3px; margin-right: 6px; vertical-align: 1px; }
-.think { margin: 12px 14px 0; font-size: 12px; line-height: 1.45; color: var(--ink-3); height: 52px; overflow: hidden; font-style: italic; mask-image: linear-gradient(to bottom, transparent, #000 45%); -webkit-mask-image: linear-gradient(to bottom, transparent, #000 45%); display: flex; flex-direction: column; justify-content: flex-end; }
-pre.code { margin: 10px 0 0; padding: 12px 14px; background: var(--code-bg); border-top: 1px solid var(--line); border-radius: 0 0 12px 12px; font-size: 11.5px; line-height: 1.5; height: 320px; flex: none; margin-top: auto; overflow: auto; scrollbar-width: thin; white-space: pre; color: var(--ink); }
-.note { margin-top: 12px; font-size: 13px; color: var(--ink-2); max-width: none; }
+.seg { display: flex; background: var(--band-2); border-radius: 999px; padding: 4px; }
+.seg button { font: 500 14px/1 Figtree, system-ui, sans-serif; border: 0; background: transparent; color: var(--band-ink-2); min-height: 36px; padding: 0 14px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--band-line); color: var(--band-ink); }
+#play { background: var(--band-ink); color: var(--band); }
+
+.track { margin-top: 36px; display: grid; gap: 14px; }
+.trow { display: grid; grid-template-columns: 240px minmax(0, 1fr) 132px; align-items: center; gap: 18px; }
+.who { display: flex; gap: 10px; align-items: baseline; }
+.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; transform: translateY(-1px); }
+.who b { font-weight: 700; font-size: 16px; display: block; }
+.who small { color: var(--band-ink-3); font-size: 13px; display: block; line-height: 1.35; }
+.lane-bar { position: relative; height: 26px; border-radius: 6px; background: var(--band-2); overflow: hidden; }
+.lane-bar .fill { position: absolute; inset: 0 auto 0 0; display: flex; gap: 2px; width: 100%; }
+.lane-bar .fill span { height: 100%; flex: none; }
+.lane-bar .fill span:last-child { border-radius: 0 4px 4px 0; }
+.lane-bar .end { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--band-line); }
+.clock { text-align: right; font-variant-numeric: tabular-nums; }
+.clock .t { font-size: 30px; font-weight: 700; letter-spacing: -0.03em; }
+.clock small { color: var(--band-ink-2); font-size: 15px; margin-left: 2px; }
+.legend { display: flex; flex-wrap: wrap; gap: 20px; font-size: 13px; color: var(--band-ink-2); margin: 16px 0 0; padding-left: 258px; }
+.legend i { display: inline-block; width: 18px; height: 10px; border-radius: 3px; margin-right: 7px; vertical-align: -1px; }
+@media (max-width: 860px) {
+  .trow { grid-template-columns: minmax(0, 1fr) auto; row-gap: 8px; }
+  .trow .lane-bar { grid-column: 1 / -1; grid-row: 2; }
+  .legend { padding-left: 0; }
+}
+
+.lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 32px; }
+@media (max-width: 960px) { .lanes { grid-template-columns: 1fr; } }
+.lane { background: var(--band-2); border-radius: 14px; display: flex; flex-direction: column; overflow: hidden; }
+.lane-top { padding: 16px 18px 0; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.state { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+.state.pass { color: #4fd06c; } .state.pass::before { background: #4fd06c; }
+.state.fail { color: #ff7b7b; } .state.fail::before { background: #ff7b7b; }
+.stats { font-size: 13px; color: var(--band-ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stats b { color: var(--band-ink); font-weight: 600; }
+.think { margin: 12px 18px 0; font-size: 13px; line-height: 1.5; color: var(--band-ink-3); height: 58px; overflow: hidden; font-style: italic; mask-image: linear-gradient(to bottom, transparent, #000 50%); -webkit-mask-image: linear-gradient(to bottom, transparent, #000 50%); display: flex; flex-direction: column; justify-content: flex-end; }
+pre.code { margin: 12px 0 0; padding: 14px 18px; background: rgba(0, 0, 0, 0.28); border-top: 1px solid var(--band-line); font-size: 12px; line-height: 1.55; height: 300px; flex: none; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--band-line) transparent; white-space: pre; color: #d7dbe2; }
+.note { margin-top: 22px; font-size: 14px; color: var(--band-ink-2); max-width: 820px; }
 
 /* Results */
-.chart { margin-top: 18px; position: relative; }
-.row { display: grid; grid-template-columns: 250px 1fr; align-items: center; gap: 12px; height: 34px; }
-.row .name { font-size: 14px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.row .track2 { position: relative; height: 100%; display: flex; align-items: center; }
-.row .b { height: 18px; border-radius: 0 4px 4px 0; background: var(--s1); min-width: 2px; }
-.row .v { font-size: 13px; color: var(--ink); margin-left: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.row:hover .b { filter: brightness(1.1); }
-.row.dim .b { background: var(--ink-3); opacity: 0.55; }
-.axis { display: grid; grid-template-columns: 250px 1fr; gap: 12px; font-size: 12px; color: var(--ink-3); margin-top: 4px; }
-.tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); font-size: 12px; padding: 8px 10px; border-radius: 8px; line-height: 1.45; opacity: 0; transition: opacity .1s; white-space: nowrap; z-index: 5; }
-@media (max-width: 640px) { .row, .axis { grid-template-columns: 140px 1fr; } .row .name { font-size: 12px; } }
-table { width: 100%; border-collapse: collapse; margin-top: 24px; font-size: 14px; font-variant-numeric: tabular-nums; }
-th, td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
-th:first-child, td:first-child { text-align: left; }
-th { font-weight: 600; color: var(--ink-2); font-size: 13px; }
-tr.best td { font-weight: 650; }
-.table-wrap { overflow-x: auto; }
+.res { margin-top: 36px; }
+.rrow { display: grid; grid-template-columns: 230px minmax(0, 1fr) 80px 110px 120px; align-items: center; gap: 16px; min-height: 52px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.rrow.head { min-height: 36px; font-size: 13px; color: var(--ink-2); font-weight: 600; }
+.rrow .n { font-weight: 600; font-size: 16px; }
+.rrow .n small { display: block; font-weight: 400; color: var(--ink-3); font-size: 13px; }
+.rrow .r { text-align: right; font-size: 15px; }
+.rrow .bw { display: flex; align-items: center; gap: 10px; }
+.rrow .b { height: 14px; border-radius: 0 4px 4px 0; background: var(--ink-3); opacity: 0.45; flex: none; }
+.rrow.best .b { background: var(--win); opacity: 1; }
+.rrow .v { font-size: 15px; white-space: nowrap; }
+.rrow.best .v, .rrow.best .r { font-weight: 700; }
+.rrow .miss { color: var(--fail); }
+@media (max-width: 860px) { .rrow { grid-template-columns: 150px minmax(0, 1fr) 56px 84px; } .rrow .tok { display: none; } }
+@media (max-width: 520px) { .rrow { grid-template-columns: minmax(0, 1fr) 54px 76px; row-gap: 4px; padding-block: 10px; } .rrow .bw { grid-column: 1 / -1; grid-row: 2; } .rrow.head .bw { display: none; } }
+.foot { color: var(--ink-3); font-size: 14px; margin-top: 14px; }
 
 /* Guide */
-.tips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
+.tips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 48px; margin-top: 36px; }
 @media (max-width: 760px) { .tips { grid-template-columns: 1fr; } }
-.tip-card { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
-.tip-card h3 { margin-bottom: 6px; }
-.tip-card p { font-size: 15px; margin: 0; color: var(--ink-2); }
-pre.snippet { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; font-size: 13px; line-height: 1.6; overflow-x: auto; margin: 16px 0 0; }
-.k { color: var(--s1); } .s { color: var(--s3); } .c { color: var(--ink-3); }
-ul.limits { padding-left: 20px; max-width: 720px; } ul.limits li { margin-bottom: 6px; }
-footer { margin-top: 72px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-2); }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.tips div { border-top: 1px solid var(--ink); padding: 18px 0 30px; }
+.tips p { color: var(--ink-2); margin-top: 8px; max-width: 520px; }
+.snip { position: relative; margin-top: 12px; }
+.snip pre { background: var(--soft); border-radius: 14px; padding: 22px 24px; font-size: 14px; line-height: 1.65; overflow-x: auto; margin: 0; }
+.copy { position: absolute; top: 10px; right: 10px; min-height: 36px; padding: 0 14px; font-size: 13px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); }
+.k { color: var(--accent); } .s { color: light-dark(#0a7d5a, #3fd0a0); } .c { color: var(--ink-3); }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; }
+@media (max-width: 860px) { .two { grid-template-columns: 1fr; } }
+ul.limits { padding-left: 20px; margin: 20px 0 0; } ul.limits li { margin-bottom: 10px; color: var(--ink-2); }
+footer { border-top: 1px solid var(--line); padding-block: 28px 48px; font-size: 14px; color: var(--ink-2); }
+footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
 </style>
 </head>
 <body>
-<main>
-  <h1>Fast coding agents on SambaCloud</h1>
-  <div class="by">Zachary Roth · December 2026 · <a href="https://github.com/zacharyr0th/plan-exec-bench">Code and raw results</a></div>
-  <p class="lede">A popular agent pattern pairs a frontier model that plans with a fast model that codes. I measured it on SambaCloud. <b>One fast model that thinks less was faster, cheaper, and solved everything.</b></p>
+<nav><div class="wrap">
+  <a class="name" href="#top">plan-exec-bench</a>
+  <div class="links"><a href="#race">Race</a><a href="#results">Results</a><a href="#guide">Guide</a><a href="#run">Run it</a></div>
+  <a class="gh" href="https://github.com/zacharyr0th/plan-exec-bench">GitHub ↗</a>
+</div></nav>
 
-  <div class="race-head">
-    <div class="task" id="task"></div>
-    <div class="controls">
-      <div class="seg" id="rounds" role="group" aria-label="Recorded run"></div>
-      <button class="primary" id="play">Replay</button>
+<header class="hero wrap" id="top">
+  <div class="meta">December 2026 · Benchmark · SambaCloud</div>
+  <h1>Thinking less made the coding agent 11x faster</h1>
+  <p class="lede">On SambaCloud, gpt-oss-120b on medium reasoning solved all 36 coding runs in a median 3.4 s each. On high it solved 23 and took 39 s. Planner + coder splits landed in between.</p>
+  <div class="cta">
+    <a class="pill dark" href="#race">Watch the race</a>
+    <a class="pill light" href="https://github.com/zacharyr0th/plan-exec-bench">Code and raw results ↗</a>
+  </div>
+  <div class="figs" id="figs">
+    <div><b id="f-time"></b><span>median per task on medium</span></div>
+    <div><b id="f-solved"></b><span>runs solved, hidden tests</span></div>
+    <div><b id="f-cost"></b><span>per solved task</span></div>
+    <div><b id="f-tps"></b><span>decode tokens per second</span></div>
+  </div>
+</header>
+
+<section id="race" class="band">
+  <div class="wrap">
+    <div class="race-head">
+      <div>
+        <h2>The same task, three ways</h2>
+        <p class="sub" id="task"></p>
+      </div>
+      <div class="controls">
+        <div class="seg" id="rounds" role="group" aria-label="Recorded run"></div>
+        <button class="pill" id="play">Replay</button>
+      </div>
     </div>
+    <div class="track" id="track"></div>
+    <div class="legend">
+      <span><i style="background:var(--wait)"></i>Waiting for first token</span>
+      <span><i style="background:color-mix(in srgb, var(--l1) 40%, transparent)"></i>Thinking or planning</span>
+      <span><i style="background:var(--l1)"></i>Writing code</span>
+    </div>
+    <div class="lanes" id="lanes"></div>
+    <p class="note" id="race-note"></p>
   </div>
-  <div class="lanes" id="lanes"></div>
-  <div class="legend">
-    <span><i style="background:var(--wait)"></i>Waiting for first token</span>
-    <span><i id="lg-think"></i>Thinking</span>
-    <span><i id="lg-write"></i>Writing code</span>
-  </div>
-  <p class="note" id="race-note"></p>
+</section>
 
-  <h2>The numbers</h2>
-  <p class="muted" id="numbers-sub"></p>
-  <div class="chart" id="chart"><div class="tip" id="tip"></div></div>
-  <div class="axis"><span></span><span>Median seconds per task, lower is better</span></div>
-  <div class="table-wrap"><table id="table"></table></div>
+<section id="results" class="band wrap">
+  <h2>Medium beat every split on time and cost</h2>
+  <p class="sub" id="numbers-sub"></p>
+  <div class="res" id="res"></div>
+  <p class="foot">Bars show median seconds per task. Lower is better.</p>
+</section>
 
-  <h2>What to do with this</h2>
+<section id="guide" class="band wrap" style="padding-top:0">
+  <h2>Four things to do on SambaCloud</h2>
   <div class="tips">
-    <div class="tip-card"><h3>Start gpt-oss-120b on medium</h3><p>For small coding steps it was the fastest and cheapest setup and solved every task. High reasoning used 22x the output tokens and solved fewer.</p></div>
-    <div class="tip-card"><h3>Let one model fix its own failures</h3><p>Feed failing test inputs back to the same model. That loop beat handing a plan from a bigger model to a smaller one.</p></div>
-    <div class="tip-card"><h3>Watch for <code>finish_reason: "length"</code></h3><p>On high reasoning with a 16k cap, gpt-oss sometimes spent the whole budget thinking and returned no code. Raise <code>max_tokens</code> or lower the effort.</p></div>
-    <div class="tip-card"><h3>Measure wait and speed apart</h3><p>SambaCloud returns <code>time_to_first_token</code> and decode tokens/s in <code>usage</code>. Decode held near 730 tok/s; the wait to start varied run to run.</p></div>
+    <div><h3>Start gpt-oss-120b on medium</h3><p>For small coding steps it was the fastest and cheapest setup and solved every task. High reasoning used 22x the output tokens and solved fewer.</p></div>
+    <div><h3>Let one model fix its own failures</h3><p>Feed failing test inputs back to the same model. That loop beat handing a plan from a bigger model to a smaller one.</p></div>
+    <div><h3>Watch for <code>finish_reason: "length"</code></h3><p>On high reasoning with a 16k cap, gpt-oss sometimes spent the whole budget thinking and returned no code. Raise <code>max_tokens</code> or lower the effort.</p></div>
+    <div><h3>Measure wait and speed apart</h3><p>SambaCloud returns <code>time_to_first_token</code> and decode tokens/s in <code>usage</code>. Decode held near 730 tok/s; the wait to start varied run to run.</p></div>
   </div>
-<pre class="snippet"><span class="k">import</span> OpenAI <span class="k">from</span> <span class="s">"openai"</span>;
+  <div class="snip"><button class="pill copy" data-copy="s1">Copy</button><pre id="s1"><span class="k">import</span> OpenAI <span class="k">from</span> <span class="s">"openai"</span>;
 
 <span class="k">const</span> client = <span class="k">new</span> OpenAI({
   baseURL: <span class="s">"https://api.sambanova.ai/v1"</span>,
@@ -152,55 +224,64 @@ footer { margin-top: 72px; padding-top: 18px; border-top: 1px solid var(--line);
 <span class="k">const</span> res = <span class="k">await</span> client.chat.completions.create({
   model: <span class="s">"gpt-oss-120b"</span>,
   reasoning_effort: <span class="s">"medium"</span>, <span class="c">// "high" thinks much longer on small tasks</span>
-  max_tokens: <span class="s">16384</span>,
+  max_tokens: 16384,
   messages: [{ role: <span class="s">"user"</span>, content: task }],
 });
 
 <span class="k">if</span> (res.choices[0].finish_reason === <span class="s">"length"</span>) {
   <span class="c">// ran out of tokens, possibly before writing any code</span>
-}</pre>
+}</pre></div>
+</section>
 
-  <h2>Run it yourself</h2>
-<pre class="snippet">git clone https://github.com/zacharyr0th/plan-exec-bench
+<section id="run" class="band wrap" style="padding-top:0">
+  <div class="two">
+    <div>
+      <h2>Run it yourself</h2>
+      <p class="sub">Six setups, twelve tasks, three runs each, for about $1.40 of SambaCloud credit.</p>
+      <div class="snip"><button class="pill copy" data-copy="s2">Copy</button><pre id="s2">git clone https://github.com/zacharyr0th/plan-exec-bench
 cd plan-exec-bench &amp;&amp; bun install
-SAMBANOVA_API_KEY=... bun run bench          <span class="c"># 6 setups x 12 tasks, about $1.40</span>
-SAMBANOVA_API_KEY=... bun src/record.ts      <span class="c"># record the race above</span></pre>
+SAMBANOVA_API_KEY=... bun run bench
+SAMBANOVA_API_KEY=... bun run record</pre></div>
+    </div>
+    <div>
+      <h2>Limits</h2>
+      <ul class="limits">
+        <li>Twelve small, single-function tasks. A planner may pay off on large multi-file work, which this does not test.</li>
+        <li>No tool calls. SambaCloud's docs suggest high reasoning on gpt-oss-120b for tool use.</li>
+        <li>The 16k output cap is this benchmark's choice. The API allows more.</li>
+        <li>SambaCloud only. No comparison with other providers.</li>
+      </ul>
+    </div>
+  </div>
+</section>
 
-  <h2>Limits</h2>
-  <ul class="limits">
-    <li>Twelve small, single-function tasks. A planner may pay off on large multi-file work, which this does not test.</li>
-    <li>No tool calls. SambaCloud's docs suggest high reasoning on gpt-oss-120b for tool use.</li>
-    <li>The 16k output cap is this benchmark's choice. The API allows more.</li>
-    <li>SambaCloud only. No comparison with other providers.</li>
-  </ul>
-
-  <footer>Independent work, not affiliated with SambaNova. Prices and models as listed on SambaCloud, December 2026.</footer>
-</main>
+<footer><div class="wrap"><span>Zachary Roth · Independent work, not affiliated with SambaNova.</span><span>Prices and models as listed on SambaCloud, December 2026.</span></div></footer>
 
 <script>
 /*DATA*/
-(() => {
+{
   const $ = (id) => document.getElementById(id);
-  const colors = ["var(--s1)", "var(--s2)", "var(--s3)"];
+  const colors = ["var(--l1)", "var(--l2)", "var(--l3)"];
   const fmt = (n, d = 1) => n.toFixed(d);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const R = DATA.replay;
 
-  // Task line
-  $("task").innerHTML = `Task: <code>${R.task.fn}</code>, word wrap with hidden edge-case tests. Recorded live on SambaCloud, replayed at real speed.`;
-  $("lg-think").style.background = "color-mix(in srgb, var(--s1) 35%, transparent)";
-  $("lg-write").style.background = "var(--s1)";
+  // Key figures from the winning setup.
+  const S = DATA.summary.slice().sort((a, b) => a.medianSec - b.medianSec);
+  const w = S[0];
+  $("f-time").textContent = `${fmt(w.medianSec)} s`;
+  $("f-solved").textContent = `${w.solved}/${w.attempts}`;
+  $("f-cost").textContent = `$${w.costPerSolved.toFixed(4)}`;
+  $("f-tps").textContent = Math.round(w.decodeTps).toLocaleString();
 
-  // Rounds: default to the round whose first lane is the median.
+  $("task").innerHTML = `Task: <code>${esc(R.task.fn)}</code>, word wrap with hidden edge-case tests. Recorded live on SambaCloud, replayed at real speed.`;
+
+  // Rounds: open on the median run of the first lane.
   const order = R.rounds.map((r, i) => [r[0].ms, i]).sort((a, b) => a[0] - b[0]);
   let round = order[Math.floor(order.length / 2)][1];
-  R.rounds.forEach((_, i) => {
-    const b = document.createElement("button");
-    b.textContent = `Run ${i + 1}`;
-    b.onclick = () => { round = i; play(); };
-    $("rounds").appendChild(b);
-  });
+  $("rounds").innerHTML = R.rounds.map((_, i) => `<button data-i="${i}">Run ${i + 1}</button>`).join("");
+  for (const b of $("rounds").children) b.onclick = () => { round = +b.dataset.i; play(); };
 
-  // Pre-compute per-lane phases for the timeline bar and token estimates.
   function analyze(lane) {
     const calls = [];
     let cur = null;
@@ -215,38 +296,33 @@ SAMBANOVA_API_KEY=... bun src/record.ts      <span class="c"># record the race a
     return calls;
   }
 
-  const lanesEl = $("lanes");
   let timer = null;
-
   function play() {
     cancelAnimationFrame(timer);
-    [...$("rounds").children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === round)));
+    for (const b of $("rounds").children) b.setAttribute("aria-pressed", String(+b.dataset.i === round));
     const lanes = R.rounds[round];
     const maxMs = Math.max(...lanes.map((l) => l.ms));
-    lanesEl.innerHTML = "";
-    const views = lanes.map((lane, i) => {
-      const el = document.createElement("div");
-      el.className = "lane";
-      const models = [...new Set(lane.events.filter((e) => e.type === "call").map((e) => e.model + (e.effort ? ` (${e.effort})` : "")))];
-      el.innerHTML = `
-        <div class="lane-top">
-          <div class="lane-name"><span class="dot" style="background:${colors[i]}"></span><h3>${lane.label}</h3></div>
-          <div class="lane-sub">${models.join(" → ")}</div>
-          <div class="clock"><span class="t">0.0</span><small> s</small></div>
-          <div class="state">Waiting for first token</div>
-          <div class="stats"><span><b class="tok">0</b> tokens</span><span><b class="tps">–</b> tok/s</span></div>
-        </div>
-        <div class="bar"><div class="track" style="width:${(lane.ms / maxMs) * 100}%"></div><div class="fill"></div></div>
+    const models = (lane) => [...new Set(lane.events.filter((e) => e.type === "call").map((e) => e.model + (e.effort ? ` ${e.effort}` : "")))].join(" → ");
+    $("track").innerHTML = lanes.map((lane, i) => `
+      <div class="trow">
+        <div class="who"><span class="dot" style="background:${colors[i]}"></span><div><b>${esc(lane.label.split(", reasoning")[0])}</b><small>${esc(lane.label.includes(", reasoning") ? "reasoning" + lane.label.split(", reasoning")[1] : models(lane))}</small></div></div>
+        <div class="lane-bar"><div class="end" style="left:calc(${(lane.ms / maxMs) * 100}% - 2px)"></div><div class="fill"></div></div>
+        <div class="clock"><span class="t">0.0</span><small>s</small></div>
+      </div>`).join("");
+    $("lanes").innerHTML = lanes.map((lane, i) => `
+      <div class="lane" style="--c:${colors[i]}">
+        <div class="lane-top"><div class="state">Waiting for first token</div><div class="stats"><b class="tok">0</b> tok · <b class="tps">–</b> tok/s</div></div>
         <div class="think"></div>
-        <pre class="code"></pre>`;
-      lanesEl.appendChild(el);
-      return {
-        lane, color: colors[i], calls: analyze(lane), idx: 0, el,
-        t: el.querySelector(".t"), state: el.querySelector(".state"), tok: el.querySelector(".tok"), tps: el.querySelector(".tps"),
-        fill: el.querySelector(".fill"), think: el.querySelector(".think"), code: el.querySelector("pre.code"),
-        thinkText: "", codeText: "", tokens: 0, callChars: 0, call: -1, finished: false,
-      };
-    });
+        <pre class="code" aria-label="${esc(lane.label)} code"></pre>
+      </div>`).join("");
+    const rows = [...$("track").children], panels = [...$("lanes").children];
+    const views = lanes.map((lane, i) => ({
+      lane, color: colors[i], calls: analyze(lane), idx: 0,
+      t: rows[i].querySelector(".t"), fill: rows[i].querySelector(".fill"),
+      state: panels[i].querySelector(".state"), tok: panels[i].querySelector(".tok"), tps: panels[i].querySelector(".tps"),
+      think: panels[i].querySelector(".think"), code: panels[i].querySelector("pre.code"),
+      thinkText: "", codeText: "", tokens: 0, callChars: 0, call: -1,
+    }));
 
     const start = performance.now();
     const tick = () => {
@@ -258,7 +334,7 @@ SAMBANOVA_API_KEY=... bun src/record.ts      <span class="c"># record the race a
           const e = evs[v.idx++];
           if (e.type === "call") {
             v.call++; v.callChars = 0; v.thinkText = ""; v.codeText = "";
-            v.state.textContent = e.role === "plan" ? `${e.model} is planning` : e.attempt > 1 ? `Retry ${e.attempt}: waiting for first token` : "Waiting for first token";
+            v.state.textContent = e.role === "plan" ? `${e.model} is planning` : e.attempt > 1 ? `Retry ${e.attempt}: waiting` : "Waiting for first token";
             v.state.className = "state";
           } else if (e.type === "think" || e.type === "text") {
             const c = v.calls[v.call];
@@ -274,8 +350,7 @@ SAMBANOVA_API_KEY=... bun src/record.ts      <span class="c"># record the race a
             }
             if (c.ev.role === "plan" && e.type === "text") v.state.textContent = "Writing the plan";
           } else if (e.type === "done") {
-            const prior = v.calls.slice(0, v.call + 1).reduce((a, x) => a + (x.done?.completion ?? 0), 0);
-            v.tokens = prior;
+            v.tokens = v.calls.slice(0, v.call + 1).reduce((a, x) => a + (x.done?.completion ?? 0), 0);
             if (e.tps) v.tps.textContent = Math.round(e.tps);
             if (v.calls[v.call].ev.role === "code") v.state.textContent = e.finish === "length" ? "Out of tokens" : "Running hidden tests";
           } else if (e.type === "test") {
@@ -290,21 +365,18 @@ SAMBANOVA_API_KEY=... bun src/record.ts      <span class="c"># record the race a
         v.tok.textContent = v.tokens.toLocaleString();
         v.think.textContent = v.thinkText;
         const code = v.codeText.replace(/^```\w*\n?/, "").replace(/```\s*$/, "");
-        if (code !== v.code.textContent) { v.code.textContent = code; if (!done) v.code.scrollTop = v.code.scrollHeight; else v.code.scrollTop = 0; }
-        // timeline segments up to t
+        if (code !== v.code.textContent) { v.code.textContent = code; v.code.scrollTop = done ? 0 : v.code.scrollHeight; }
         const segs = [];
         for (const c of v.calls) {
           if (c.start > t) break;
           const think0 = c.first ?? c.end ?? t, write0 = c.ev.role === "plan" ? (c.end ?? t) : (c.firstText ?? c.end ?? t), end = Math.min(c.end ?? t, t);
           const add = (a, b, bg) => { if (Math.min(b, t) > a) segs.push([Math.min(b, t) - a, bg]); };
           add(c.start, Math.min(think0, end), "var(--wait)");
-          add(think0, Math.min(write0, end), `color-mix(in srgb, ${v.color} 35%, transparent)`);
+          add(think0, Math.min(write0, end), `color-mix(in srgb, ${v.color} 40%, transparent)`);
           if (c.ev.role !== "plan") add(write0, end, v.color);
         }
         v.fill.innerHTML = segs.map(([w, bg]) => `<span style="width:${(w / maxMs) * 100}%;background:${bg}"></span>`).join("");
-        v.fill.style.width = "100%";
         if (!done) running = true;
-        else if (!v.finished) { v.finished = true; }
       }
       if (running) timer = requestAnimationFrame(tick);
     };
@@ -312,36 +384,33 @@ SAMBANOVA_API_KEY=... bun src/record.ts      <span class="c"># record the race a
   }
   $("play").onclick = play;
 
-  const lanesR = R.rounds;
-  const rng = (id) => { const xs = lanesR.map((r) => r.find((l) => l.id === id)?.ms / 1000).filter(Boolean); return `${fmt(Math.min(...xs))} to ${fmt(Math.max(...xs))} s`; };
-  $("race-note").textContent = `Each lane was recorded separately, ${lanesR.length} times, on ${new Date(R.recorded).toLocaleDateString("en-US", { month: "short", day: "numeric" })}. Across runs: medium ${rng("oss-medium")}, the split ${rng("glm-plan-flash")}, high ${rng("oss-solo")}. The page opens on the median run.`;
+  const rng = (id) => { const xs = R.rounds.map((r) => r.find((l) => l.id === id)?.ms / 1000).filter(Boolean); return `${fmt(Math.min(...xs))} to ${fmt(Math.max(...xs))} s`; };
+  $("race-note").textContent = `Each lane was recorded separately, ${R.rounds.length} times, on ${new Date(R.recorded).toLocaleDateString("en-US", { month: "short", day: "numeric" })}. Across runs: medium ${rng("oss-medium")}, the split ${rng("glm-plan-flash")}, high ${rng("oss-solo")}. The page opens on the median run.`;
 
-  // Results chart
-  const S = DATA.summary.slice().sort((a, b) => a.medianSec - b.medianSec);
+  // Results
   $("numbers-sub").textContent = `${DATA.tasks} tasks, ${DATA.runs} runs each, up to 3 tries per task with test failures fed back. Live prices from SambaCloud's model list.`;
   const max = Math.max(...S.map((s) => s.medianSec));
-  const chart = $("chart"), tip = $("tip");
-  for (const s of S) {
-    const row = document.createElement("div");
-    row.className = "row" + (s.setup === S[0].setup ? "" : " dim");
-    row.innerHTML = `<div class="name" title="${s.label}">${s.label}</div><div class="track2"><div class="b" style="width:${(s.medianSec / max) * 88}%"></div><span class="v">${fmt(s.medianSec)} s</span></div>`;
-    row.onmousemove = (ev) => {
-      const r = chart.getBoundingClientRect();
-      tip.innerHTML = `<b>${s.label}</b><br>Solved ${s.solved}/${s.attempts}<br>Median ${fmt(s.medianSec)} s per task<br>$${s.costPerSolved.toFixed(4)} per solved task<br>${s.completionTokens.toLocaleString()} output tokens`;
-      tip.style.left = Math.min(ev.clientX - r.left + 14, r.width - tip.offsetWidth) + "px";
-      tip.style.top = ev.clientY - r.top + 14 + "px";
-      tip.style.opacity = 1;
-    };
-    row.onmouseleave = () => (tip.style.opacity = 0);
-    chart.appendChild(row);
-  }
-  const best = S[0].setup;
-  $("table").innerHTML = `<thead><tr><th>Setup</th><th>Solved</th><th>Median time</th><th>Cost per solved task</th><th>Output tokens</th><th>Decode tok/s</th></tr></thead><tbody>${
-    S.map((s) => `<tr class="${s.setup === best ? "best" : ""}"><td>${s.label}</td><td>${s.solved}/${s.attempts}</td><td>${fmt(s.medianSec)} s</td><td>$${s.costPerSolved.toFixed(4)}</td><td>${s.completionTokens.toLocaleString()}</td><td>${Math.round(s.decodeTps)}</td></tr>`).join("")
-  }</tbody>`;
+  const split = (label) => { const m = label.match(/^(.*?), (.*)$/); return m ? [m[1], m[2]] : [label, ""]; };
+  $("res").innerHTML = `<div class="rrow head"><div>Setup</div><div class="bw">Median time</div><div class="r">Solved</div><div class="r">Per solved</div><div class="r tok">Output tokens</div></div>` +
+    S.map((s) => { const [a, b] = split(s.label); return `
+      <div class="rrow${s === w ? " best" : ""}">
+        <div class="n">${esc(a)}${b ? `<small>${esc(b)}</small>` : ""}</div>
+        <div class="bw"><div class="b" style="width:${(s.medianSec / max) * 82}%"></div><span class="v">${fmt(s.medianSec)} s</span></div>
+        <div class="r${s.solved < s.attempts ? " miss" : ""}">${s.solved}/${s.attempts}</div>
+        <div class="r">$${s.costPerSolved.toFixed(4)}</div>
+        <div class="r tok">${s.completionTokens.toLocaleString()}</div>
+      </div>`; }).join("");
 
-  play();
-})();
+  for (const b of document.querySelectorAll("[data-copy]")) b.onclick = async () => {
+    await navigator.clipboard.writeText($(b.dataset.copy).textContent);
+    b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1500);
+  };
+
+  // Start the race when it scrolls into view.
+  play(); cancelAnimationFrame(timer);
+  const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); play(); } }, { threshold: 0.25 });
+  io.observe($("track"));
+}
 </script>
 </body>
 </html>
