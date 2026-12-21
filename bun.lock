@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "plan-exec-bench",
+      "name": "coding-agent-race",
       "devDependencies": {
         "@types/bun": "1.4.0",
         "typescript": "7.0.2",

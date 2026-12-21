@@ -1,8 +1,8 @@
-# plan-exec-bench
+# coding-agent-race
 
 Does a strong planner plus a fast executor beat one model working alone? Measured on SambaCloud.
 
-**Site with a replay of live runs: https://zacharyr0th.github.io/plan-exec-bench/**
+**Site with a replay of live runs: https://zacharyr0th.github.io/coding-agent-race/**
 
 Coding-agent guides recommend splitting the work: a frontier model plans, a fast cheap model writes the code. This repo checks that claim with numbers: tasks solved, time, tokens and cost, on the same tasks, same API, same day.
 

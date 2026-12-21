@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fast coding agents on SambaCloud</title>
+<title>Coding agent race on SambaCloud</title>
 <meta name="description" content="On SambaCloud, gpt-oss-120b on medium reasoning solved every coding task 11x faster than on high, and beat planner + executor splits on time and cost.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -159,9 +159,9 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 </head>
 <body>
 <nav><div class="wrap">
-  <a class="name" href="#top">plan-exec-bench</a>
+  <a class="name" href="#top">coding-agent-race</a>
   <div class="links"><a href="#race">Race</a><a href="#results">Results</a><a href="#guide">Guide</a><a href="#run">Run it</a></div>
-  <a class="gh" href="https://github.com/zacharyr0th/plan-exec-bench">GitHub ↗</a>
+  <a class="gh" href="https://github.com/zacharyr0th/coding-agent-race">GitHub ↗</a>
 </div></nav>
 
 <header class="hero wrap" id="top">
@@ -171,7 +171,7 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
   <p class="lede">Same model on SambaCloud. Medium reasoning solved every task in 3.4&nbsp;s. High took 39&nbsp;s and solved fewer.</p>
   <div class="cta">
     <a class="pill dark" href="#race">Watch the race</a>
-    <a class="pill light" href="https://github.com/zacharyr0th/plan-exec-bench">Code and raw results ↗</a>
+    <a class="pill light" href="https://github.com/zacharyr0th/coding-agent-race">Code and raw results ↗</a>
   </div>
   <div class="figs" id="figs">
     <div><b id="f-time"></b><span>per task</span></div>
@@ -239,8 +239,8 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
     <div>
       <h2>Run it yourself</h2>
       <p class="sub">About $1.40 of credit.</p>
-      <div class="snip"><button class="pill copy" data-copy="s2">Copy</button><pre id="s2">git clone https://github.com/zacharyr0th/plan-exec-bench
-cd plan-exec-bench &amp;&amp; bun install
+      <div class="snip"><button class="pill copy" data-copy="s2">Copy</button><pre id="s2">git clone https://github.com/zacharyr0th/coding-agent-race
+cd coding-agent-race &amp;&amp; bun install
 SAMBANOVA_API_KEY=... bun run bench
 SAMBANOVA_API_KEY=... bun run record</pre></div>
     </div>

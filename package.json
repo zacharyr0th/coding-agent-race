@@ -1,5 +1,5 @@
 {
-  "name": "plan-exec-bench",
+  "name": "coding-agent-race",
   "version": "0.1.0",
   "private": true,
   "description": "Does a planner + fast executor beat one model? Measured on SambaCloud.",
