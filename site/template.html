@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fast coding agents on SambaCloud</title>
+<meta name="description" content="A measured guide: one fast model that thinks less beat a planner + executor split on SambaCloud.">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #ffffff; --panel: #f7f7f5; --line: #e4e4e0; --ink: #191919; --ink-2: #666666; --ink-3: #8f8f8a;
+  --code-bg: #fbfbfa;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894;
+  --wait: #d9d9d4; --pass: #0f7a2a; --fail: #c62f30;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #141414; --panel: #1d1d1c; --line: #2f2f2d; --ink: #efefef; --ink-2: #9c9c9c; --ink-3: #75756f;
+    --code-bg: #181817;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888;
+    --wait: #3a3a37; --pass: #3cc45a; --fail: #eb6263;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 48px 24px 80px; }
+a { color: var(--s1); }
+h1 { font-size: 40px; line-height: 1.1; letter-spacing: -0.02em; margin: 0 0 12px; }
+h2 { font-size: 24px; letter-spacing: -0.01em; margin: 64px 0 8px; }
+h3 { font-size: 16px; margin: 0; }
+p { margin: 0 0 12px; max-width: 680px; }
+.by { color: var(--ink-2); font-size: 14px; margin-bottom: 28px; }
+.lede { font-size: 20px; line-height: 1.45; max-width: 760px; }
+.lede b { font-weight: 650; }
+.muted { color: var(--ink-2); }
+.small { font-size: 13px; }
+code, pre, .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+code { font-size: 0.9em; }
+
+/* Race */
+.race-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 28px 0 14px; }
+.task { flex: 1 1 380px; font-size: 14px; color: var(--ink-2); }
+.task code { color: var(--ink); }
+.controls { display: flex; gap: 8px; align-items: center; }
+button { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); padding: 7px 14px; border-radius: 8px; cursor: pointer; }
+button:hover { border-color: var(--ink-3); }
+button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
+button[aria-pressed="true"] { border-color: var(--ink); font-weight: 600; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; background: transparent; padding: 7px 11px; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--panel); }
+.lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 860px) { .lanes { grid-template-columns: 1fr; } }
+.lane { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); display: flex; flex-direction: column; min-width: 0; }
+.lane-top { padding: 14px 14px 10px; }
+.lane-name { display: flex; align-items: center; gap: 8px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.lane-sub { font-size: 13px; color: var(--ink-2); margin-top: 2px; min-height: 20px; }
+.clock { font-size: 34px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; margin-top: 8px; }
+.clock small { font-size: 15px; font-weight: 500; color: var(--ink-2); }
+.state { font-size: 14px; font-weight: 600; min-height: 22px; }
+.state.pass { color: var(--pass); }
+.state.fail { color: var(--fail); }
+.stats { display: flex; gap: 14px; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.stats b { color: var(--ink); font-weight: 600; }
+.bar { position: relative; height: 10px; margin: 12px 14px 0; border-radius: 5px; background: transparent; }
+.bar .track { position: absolute; inset: 0; border-radius: 5px; background: var(--line); opacity: 0.6; }
+.bar .fill { position: absolute; top: 0; bottom: 0; left: 0; display: flex; gap: 2px; overflow: hidden; border-radius: 5px; }
+.bar .fill span { height: 100%; flex: none; }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: var(--ink-2); margin: 10px 0 0; }
+.legend i { display: inline-block; width: 18px; height: 8px; border-radius: 3px; margin-right: 6px; vertical-align: 1px; }
+.think { margin: 12px 14px 0; font-size: 12px; line-height: 1.45; color: var(--ink-3); height: 52px; overflow: hidden; font-style: italic; mask-image: linear-gradient(to bottom, transparent, #000 45%); -webkit-mask-image: linear-gradient(to bottom, transparent, #000 45%); display: flex; flex-direction: column; justify-content: flex-end; }
+pre.code { margin: 10px 0 0; padding: 12px 14px; background: var(--code-bg); border-top: 1px solid var(--line); border-radius: 0 0 12px 12px; font-size: 11.5px; line-height: 1.5; height: 320px; flex: none; margin-top: auto; overflow: auto; scrollbar-width: thin; white-space: pre; color: var(--ink); }
+.note { margin-top: 12px; font-size: 13px; color: var(--ink-2); max-width: none; }
+
+/* Results */
+.chart { margin-top: 18px; position: relative; }
+.row { display: grid; grid-template-columns: 250px 1fr; align-items: center; gap: 12px; height: 34px; }
+.row .name { font-size: 14px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .track2 { position: relative; height: 100%; display: flex; align-items: center; }
+.row .b { height: 18px; border-radius: 0 4px 4px 0; background: var(--s1); min-width: 2px; }
+.row .v { font-size: 13px; color: var(--ink); margin-left: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.row:hover .b { filter: brightness(1.1); }
+.row.dim .b { background: var(--ink-3); opacity: 0.55; }
+.axis { display: grid; grid-template-columns: 250px 1fr; gap: 12px; font-size: 12px; color: var(--ink-3); margin-top: 4px; }
+.tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); font-size: 12px; padding: 8px 10px; border-radius: 8px; line-height: 1.45; opacity: 0; transition: opacity .1s; white-space: nowrap; z-index: 5; }
+@media (max-width: 640px) { .row, .axis { grid-template-columns: 140px 1fr; } .row .name { font-size: 12px; } }
+table { width: 100%; border-collapse: collapse; margin-top: 24px; font-size: 14px; font-variant-numeric: tabular-nums; }
+th, td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { font-weight: 600; color: var(--ink-2); font-size: 13px; }
+tr.best td { font-weight: 650; }
+.table-wrap { overflow-x: auto; }
+
+/* Guide */
+.tips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
+@media (max-width: 760px) { .tips { grid-template-columns: 1fr; } }
+.tip-card { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+.tip-card h3 { margin-bottom: 6px; }
+.tip-card p { font-size: 15px; margin: 0; color: var(--ink-2); }
+pre.snippet { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; font-size: 13px; line-height: 1.6; overflow-x: auto; margin: 16px 0 0; }
+.k { color: var(--s1); } .s { color: var(--s3); } .c { color: var(--ink-3); }
+ul.limits { padding-left: 20px; max-width: 720px; } ul.limits li { margin-bottom: 6px; }
+footer { margin-top: 72px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-2); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Fast coding agents on SambaCloud</h1>
+  <div class="by">Zachary Roth · December 2026 · <a href="https://github.com/zacharyr0th/plan-exec-bench">Code and raw results</a></div>
+  <p class="lede">A popular agent pattern pairs a frontier model that plans with a fast model that codes. I measured it on SambaCloud. <b>One fast model that thinks less was faster, cheaper, and solved everything.</b></p>
+
+  <div class="race-head">
+    <div class="task" id="task"></div>
+    <div class="controls">
+      <div class="seg" id="rounds" role="group" aria-label="Recorded run"></div>
+      <button class="primary" id="play">Replay</button>
+    </div>
+  </div>
+  <div class="lanes" id="lanes"></div>
+  <div class="legend">
+    <span><i style="background:var(--wait)"></i>Waiting for first token</span>
+    <span><i id="lg-think"></i>Thinking</span>
+    <span><i id="lg-write"></i>Writing code</span>
+  </div>
+  <p class="note" id="race-note"></p>
+
+  <h2>The numbers</h2>
+  <p class="muted" id="numbers-sub"></p>
+  <div class="chart" id="chart"><div class="tip" id="tip"></div></div>
+  <div class="axis"><span></span><span>Median seconds per task, lower is better</span></div>
+  <div class="table-wrap"><table id="table"></table></div>
+
+  <h2>What to do with this</h2>
+  <div class="tips">
+    <div class="tip-card"><h3>Start gpt-oss-120b on medium</h3><p>For small coding steps it was the fastest and cheapest setup and solved every task. High reasoning used 22x the output tokens and solved fewer.</p></div>
+    <div class="tip-card"><h3>Let one model fix its own failures</h3><p>Feed failing test inputs back to the same model. That loop beat handing a plan from a bigger model to a smaller one.</p></div>
+    <div class="tip-card"><h3>Watch for <code>finish_reason: "length"</code></h3><p>On high reasoning with a 16k cap, gpt-oss sometimes spent the whole budget thinking and returned no code. Raise <code>max_tokens</code> or lower the effort.</p></div>
+    <div class="tip-card"><h3>Measure wait and speed apart</h3><p>SambaCloud returns <code>time_to_first_token</code> and decode tokens/s in <code>usage</code>. Decode held near 730 tok/s; the wait to start varied run to run.</p></div>
+  </div>
+<pre class="snippet"><span class="k">import</span> OpenAI <span class="k">from</span> <span class="s">"openai"</span>;
+
+<span class="k">const</span> client = <span class="k">new</span> OpenAI({
+  baseURL: <span class="s">"https://api.sambanova.ai/v1"</span>,
+  apiKey: process.env.SAMBANOVA_API_KEY,
+});
+
+<span class="k">const</span> res = <span class="k">await</span> client.chat.completions.create({
+  model: <span class="s">"gpt-oss-120b"</span>,
+  reasoning_effort: <span class="s">"medium"</span>, <span class="c">// "high" thinks much longer on small tasks</span>
+  max_tokens: <span class="s">16384</span>,
+  messages: [{ role: <span class="s">"user"</span>, content: task }],
+});
+
+<span class="k">if</span> (res.choices[0].finish_reason === <span class="s">"length"</span>) {
+  <span class="c">// ran out of tokens, possibly before writing any code</span>
+}</pre>
+
+  <h2>Run it yourself</h2>
+<pre class="snippet">git clone https://github.com/zacharyr0th/plan-exec-bench
+cd plan-exec-bench &amp;&amp; bun install
+SAMBANOVA_API_KEY=... bun run bench          <span class="c"># 6 setups x 12 tasks, about $1.40</span>
+SAMBANOVA_API_KEY=... bun src/record.ts      <span class="c"># record the race above</span></pre>
+
+  <h2>Limits</h2>
+  <ul class="limits">
+    <li>Twelve small, single-function tasks. A planner may pay off on large multi-file work, which this does not test.</li>
+    <li>No tool calls. SambaCloud's docs suggest high reasoning on gpt-oss-120b for tool use.</li>
+    <li>The 16k output cap is this benchmark's choice. The API allows more.</li>
+    <li>SambaCloud only. No comparison with other providers.</li>
+  </ul>
+
+  <footer>Independent work, not affiliated with SambaNova. Prices and models as listed on SambaCloud, December 2026.</footer>
+</main>
+
+<script>
+/*DATA*/
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const colors = ["var(--s1)", "var(--s2)", "var(--s3)"];
+  const fmt = (n, d = 1) => n.toFixed(d);
+  const R = DATA.replay;
+
+  // Task line
+  $("task").innerHTML = `Task: <code>${R.task.fn}</code>, word wrap with hidden edge-case tests. Recorded live on SambaCloud, replayed at real speed.`;
+  $("lg-think").style.background = "color-mix(in srgb, var(--s1) 35%, transparent)";
+  $("lg-write").style.background = "var(--s1)";
+
+  // Rounds: default to the round whose first lane is the median.
+  const order = R.rounds.map((r, i) => [r[0].ms, i]).sort((a, b) => a[0] - b[0]);
+  let round = order[Math.floor(order.length / 2)][1];
+  R.rounds.forEach((_, i) => {
+    const b = document.createElement("button");
+    b.textContent = `Run ${i + 1}`;
+    b.onclick = () => { round = i; play(); };
+    $("rounds").appendChild(b);
+  });
+
+  // Pre-compute per-lane phases for the timeline bar and token estimates.
+  function analyze(lane) {
+    const calls = [];
+    let cur = null;
+    for (const e of lane.events) {
+      if (e.type === "call") { cur = { start: e.t, first: null, firstText: null, end: null, chars: 0, done: null, ev: e }; calls.push(cur); }
+      else if ((e.type === "think" || e.type === "text") && cur) {
+        if (cur.first === null) cur.first = e.t;
+        if (e.type === "text" && cur.firstText === null) cur.firstText = e.t;
+        cur.chars += e.s.length;
+      } else if (e.type === "done" && cur) { cur.end = e.t; cur.done = e; }
+    }
+    return calls;
+  }
+
+  const lanesEl = $("lanes");
+  let timer = null;
+
+  function play() {
+    cancelAnimationFrame(timer);
+    [...$("rounds").children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === round)));
+    const lanes = R.rounds[round];
+    const maxMs = Math.max(...lanes.map((l) => l.ms));
+    lanesEl.innerHTML = "";
+    const views = lanes.map((lane, i) => {
+      const el = document.createElement("div");
+      el.className = "lane";
+      const models = [...new Set(lane.events.filter((e) => e.type === "call").map((e) => e.model + (e.effort ? ` (${e.effort})` : "")))];
+      el.innerHTML = `
+        <div class="lane-top">
+          <div class="lane-name"><span class="dot" style="background:${colors[i]}"></span><h3>${lane.label}</h3></div>
+          <div class="lane-sub">${models.join(" → ")}</div>
+          <div class="clock"><span class="t">0.0</span><small> s</small></div>
+          <div class="state">Waiting for first token</div>
+          <div class="stats"><span><b class="tok">0</b> tokens</span><span><b class="tps">–</b> tok/s</span></div>
+        </div>
+        <div class="bar"><div class="track" style="width:${(lane.ms / maxMs) * 100}%"></div><div class="fill"></div></div>
+        <div class="think"></div>
+        <pre class="code"></pre>`;
+      lanesEl.appendChild(el);
+      return {
+        lane, color: colors[i], calls: analyze(lane), idx: 0, el,
+        t: el.querySelector(".t"), state: el.querySelector(".state"), tok: el.querySelector(".tok"), tps: el.querySelector(".tps"),
+        fill: el.querySelector(".fill"), think: el.querySelector(".think"), code: el.querySelector("pre.code"),
+        thinkText: "", codeText: "", tokens: 0, callChars: 0, call: -1, finished: false,
+      };
+    });
+
+    const start = performance.now();
+    const tick = () => {
+      const now = performance.now() - start;
+      let running = false;
+      for (const v of views) {
+        const evs = v.lane.events;
+        while (v.idx < evs.length && evs[v.idx].t <= now) {
+          const e = evs[v.idx++];
+          if (e.type === "call") {
+            v.call++; v.callChars = 0; v.thinkText = ""; v.codeText = "";
+            v.state.textContent = e.role === "plan" ? `${e.model} is planning` : e.attempt > 1 ? `Retry ${e.attempt}: waiting for first token` : "Waiting for first token";
+            v.state.className = "state";
+          } else if (e.type === "think" || e.type === "text") {
+            const c = v.calls[v.call];
+            v.callChars += e.s.length;
+            const prior = v.calls.slice(0, v.call).reduce((a, x) => a + (x.done?.completion ?? 0), 0);
+            v.tokens = prior + Math.round((c.done?.completion ?? 0) * (v.callChars / Math.max(1, c.chars)));
+            if (e.type === "think" || c.ev.role === "plan") {
+              v.thinkText = (v.thinkText + e.s).slice(-420);
+              if (c.ev.role !== "plan") v.state.textContent = "Thinking";
+            } else {
+              v.codeText += e.s;
+              v.state.textContent = "Writing code";
+            }
+            if (c.ev.role === "plan" && e.type === "text") v.state.textContent = "Writing the plan";
+          } else if (e.type === "done") {
+            const prior = v.calls.slice(0, v.call + 1).reduce((a, x) => a + (x.done?.completion ?? 0), 0);
+            v.tokens = prior;
+            if (e.tps) v.tps.textContent = Math.round(e.tps);
+            if (v.calls[v.call].ev.role === "code") v.state.textContent = e.finish === "length" ? "Out of tokens" : "Running hidden tests";
+          } else if (e.type === "test") {
+            const ok = !e.error && e.passed === e.total;
+            v.state.textContent = ok ? `Passed ${e.passed}/${e.total} tests` : e.error ? `Failed: ${e.error}` : `Failed ${e.total - e.passed}/${e.total} tests`;
+            v.state.className = "state " + (ok ? "pass" : "fail");
+          }
+        }
+        const done = v.idx >= evs.length;
+        const t = done ? v.lane.ms : now;
+        v.t.textContent = fmt(t / 1000);
+        v.tok.textContent = v.tokens.toLocaleString();
+        v.think.textContent = v.thinkText;
+        const code = v.codeText.replace(/^```\w*\n?/, "").replace(/```\s*$/, "");
+        if (code !== v.code.textContent) { v.code.textContent = code; if (!done) v.code.scrollTop = v.code.scrollHeight; else v.code.scrollTop = 0; }
+        // timeline segments up to t
+        const segs = [];
+        for (const c of v.calls) {
+          if (c.start > t) break;
+          const think0 = c.first ?? c.end ?? t, write0 = c.ev.role === "plan" ? (c.end ?? t) : (c.firstText ?? c.end ?? t), end = Math.min(c.end ?? t, t);
+          const add = (a, b, bg) => { if (Math.min(b, t) > a) segs.push([Math.min(b, t) - a, bg]); };
+          add(c.start, Math.min(think0, end), "var(--wait)");
+          add(think0, Math.min(write0, end), `color-mix(in srgb, ${v.color} 35%, transparent)`);
+          if (c.ev.role !== "plan") add(write0, end, v.color);
+        }
+        v.fill.innerHTML = segs.map(([w, bg]) => `<span style="width:${(w / maxMs) * 100}%;background:${bg}"></span>`).join("");
+        v.fill.style.width = "100%";
+        if (!done) running = true;
+        else if (!v.finished) { v.finished = true; }
+      }
+      if (running) timer = requestAnimationFrame(tick);
+    };
+    timer = requestAnimationFrame(tick);
+  }
+  $("play").onclick = play;
+
+  const lanesR = R.rounds;
+  const rng = (id) => { const xs = lanesR.map((r) => r.find((l) => l.id === id)?.ms / 1000).filter(Boolean); return `${fmt(Math.min(...xs))} to ${fmt(Math.max(...xs))} s`; };
+  $("race-note").textContent = `Each lane was recorded separately, ${lanesR.length} times, on ${new Date(R.recorded).toLocaleDateString("en-US", { month: "short", day: "numeric" })}. Across runs: medium ${rng("oss-medium")}, the split ${rng("glm-plan-flash")}, high ${rng("oss-solo")}. The page opens on the median run.`;
+
+  // Results chart
+  const S = DATA.summary.slice().sort((a, b) => a.medianSec - b.medianSec);
+  $("numbers-sub").textContent = `${DATA.tasks} tasks, ${DATA.runs} runs each, up to 3 tries per task with test failures fed back. Live prices from SambaCloud's model list.`;
+  const max = Math.max(...S.map((s) => s.medianSec));
+  const chart = $("chart"), tip = $("tip");
+  for (const s of S) {
+    const row = document.createElement("div");
+    row.className = "row" + (s.setup === S[0].setup ? "" : " dim");
+    row.innerHTML = `<div class="name" title="${s.label}">${s.label}</div><div class="track2"><div class="b" style="width:${(s.medianSec / max) * 88}%"></div><span class="v">${fmt(s.medianSec)} s</span></div>`;
+    row.onmousemove = (ev) => {
+      const r = chart.getBoundingClientRect();
+      tip.innerHTML = `<b>${s.label}</b><br>Solved ${s.solved}/${s.attempts}<br>Median ${fmt(s.medianSec)} s per task<br>$${s.costPerSolved.toFixed(4)} per solved task<br>${s.completionTokens.toLocaleString()} output tokens`;
+      tip.style.left = Math.min(ev.clientX - r.left + 14, r.width - tip.offsetWidth) + "px";
+      tip.style.top = ev.clientY - r.top + 14 + "px";
+      tip.style.opacity = 1;
+    };
+    row.onmouseleave = () => (tip.style.opacity = 0);
+    chart.appendChild(row);
+  }
+  const best = S[0].setup;
+  $("table").innerHTML = `<thead><tr><th>Setup</th><th>Solved</th><th>Median time</th><th>Cost per solved task</th><th>Output tokens</th><th>Decode tok/s</th></tr></thead><tbody>${
+    S.map((s) => `<tr class="${s.setup === best ? "best" : ""}"><td>${s.label}</td><td>${s.solved}/${s.attempts}</td><td>${fmt(s.medianSec)} s</td><td>$${s.costPerSolved.toFixed(4)}</td><td>${s.completionTokens.toLocaleString()}</td><td>${Math.round(s.decodeTps)}</td></tr>`).join("")
+  }</tbody>`;
+
+  play();
+})();
+</script>
+</body>
+</html>

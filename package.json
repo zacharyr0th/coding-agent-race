@@ -7,6 +7,8 @@
   "scripts": {
     "bench": "bun src/bench.ts",
     "report": "bun src/report.ts",
+    "record": "bun src/record.ts",
+    "site": "bun src/site.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "check": "bun run typecheck && bun run test"

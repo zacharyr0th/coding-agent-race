@@ -2,6 +2,8 @@
 
 Does a strong planner plus a fast executor beat one model working alone? Measured on SambaCloud.
 
+**Site with a replay of live runs: https://zacharyr0th.github.io/plan-exec-bench/**
+
 Coding-agent guides recommend splitting the work: a frontier model plans, a fast cheap model writes the code. This repo checks that claim with numbers: tasks solved, time, tokens and cost, on the same tasks, same API, same day.
 
 ## Run it
@@ -14,7 +16,7 @@ bun run bench --runs 3         # repeat to see variance
 bun run bench --setups glm-solo,glm-plan-flash --tasks csv,glob
 ```
 
-`--merge` keeps the other setups from the last run and replaces only the ones you name. Results go to `results/latest.md`, `results/latest.json` and `results/report.html`. `bun run report` redraws them without calling the API. A full 3-run pass costs about $0.50.
+`--merge` keeps the other setups from the last run and replaces only the ones you name. Results go to `results/latest.md`, `results/latest.json` and `results/report.html`. `bun run report` redraws them without calling the API. A full 3-run pass of all 6 setups costs about $1.40.
 
 ## Results (Dec 20, 2026, 3 runs)
 
@@ -24,6 +26,10 @@ bun run bench --setups glm-solo,glm-plan-flash --tasks csv,glob
 - On small tasks with clear specs, the planning step is overhead. Speed is best spent making one model answer fast, not adding a model in front of it.
 
 Full numbers: [results/latest.md](results/latest.md). Chart: `results/report.html`.
+
+## The race replay
+
+`bun run record` streams one task through three setups from SambaCloud, with a timestamp on every chunk, three times, and writes `docs/replay.json`. `bun run site` builds `docs/index.html` from `site/template.html` with that replay and the benchmark summary inlined, so the page needs no server. Lanes are recorded one at a time so no lane waits on another; the page plays them side by side.
 
 ## Setups
 
