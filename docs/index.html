@@ -8,9 +8,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>try { if (localStorage.getItem("theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch {}</script>
 <style>
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --bg: light-dark(#ffffff, #0e1116);
   --ink: light-dark(#0b0b0c, #eef0f3);
   --ink-2: light-dark(#55575c, #a3a8b1);
@@ -21,17 +22,21 @@
   --win: light-dark(#257de0, #338ced);
   --pass: light-dark(#0f7a2a, #3cc45a);
   --fail: light-dark(#c62f30, #eb6263);
-  /* The race band is dark in both themes. */
-  --band: #0e1116; --band-2: #161b24; --band-line: #262c37; --band-ink: #eef0f3; --band-ink-2: #9aa1ad; --band-ink-3: #69707c;
-  --l1: #338ced; --l2: #e76624; --l3: #00a888; --wait: #3a404b;
+  /* Race stage: a soft panel in light, the darkest surface in dark. */
+  --band: light-dark(#f4f5f7, #07090c); --band-2: light-dark(#ffffff, #161b24); --band-line: light-dark(#e3e5e9, #262c37);
+  --band-ink: var(--ink); --band-ink-2: var(--ink-2); --band-ink-3: var(--ink-3);
+  --track: light-dark(#e7e9ed, #161b24); --seg: light-dark(#e7e9ed, #161b24); --seg-on: light-dark(#ffffff, #262c37);
+  --code-bg: light-dark(#fafbfc, rgba(0, 0, 0, 0.28)); --code-ink: light-dark(#1d2027, #d7dbe2);
+  --l1: #338ced; --l2: #e76624; --l3: #00a888; --wait: light-dark(#c9cdd4, #3a404b);
   --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
-@media (prefers-color-scheme: dark) { :root { --band: #07090c; } #race { border-block: 1px solid var(--line); } }
+:root[data-theme="dark"] { color-scheme: dark; }
+:root[data-theme="dark"] #race { border-block: 1px solid var(--line); }
 * { box-sizing: border-box; min-width: 0; }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: 72px; scroll-behavior: smooth; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 Figtree, system-ui, -apple-system, "Segoe UI", sans-serif; overflow-x: clip; }
 a { color: var(--accent); text-underline-offset: 3px; }
-code, pre { font-family: var(--mono); }
+code, pre { font-family: var(--mono); font-variant-ligatures: none; }
 code { font-size: 0.88em; overflow-wrap: anywhere; }
 h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
 h2 { font-size: clamp(28px, 3.6vw, 40px); line-height: 1.1; font-weight: 700; max-width: 820px; }
@@ -49,6 +54,11 @@ nav .links { display: flex; gap: 22px; overflow-x: auto; scrollbar-width: none; 
 nav .links a { color: var(--ink-2); text-decoration: none; font-size: 15px; flex: none; }
 nav .links a:hover { color: var(--ink); }
 nav .gh { flex: none; font-size: 15px; font-weight: 600; color: var(--ink); text-decoration: none; }
+.theme { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; padding: 0; }
+.theme:hover { background: var(--soft); }
+.theme svg { width: 17px; height: 17px; }
+.theme .sun, :root[data-theme="dark"] .theme .moon { display: none; }
+:root[data-theme="dark"] .theme .sun { display: block; }
 @media (max-width: 560px) { nav .gh { display: none; } }
 
 /* Hero */
@@ -80,9 +90,9 @@ nav .gh { flex: none; font-size: 15px; font-weight: 600; color: var(--ink); text
 #race code { color: var(--band-ink); }
 .race-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 20px; }
 .controls { display: flex; gap: 8px; align-items: center; }
-.seg { display: flex; background: var(--band-2); border-radius: 999px; padding: 4px; }
+.seg { display: flex; background: var(--seg); border-radius: 999px; padding: 4px; }
 .seg button { font: 500 14px/1 Figtree, system-ui, sans-serif; border: 0; background: transparent; color: var(--band-ink-2); min-height: 36px; padding: 0 14px; border-radius: 999px; cursor: pointer; }
-.seg button[aria-pressed="true"] { background: var(--band-line); color: var(--band-ink); }
+.seg button[aria-pressed="true"] { background: var(--seg-on); color: var(--band-ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
 #play { background: var(--band-ink); color: var(--band); }
 
 .track { margin-top: 36px; display: grid; gap: 14px; }
@@ -91,7 +101,7 @@ nav .gh { flex: none; font-size: 15px; font-weight: 600; color: var(--ink); text
 .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; transform: translateY(-1px); }
 .who b { font-weight: 700; font-size: 16px; display: block; }
 .who small { color: var(--band-ink-3); font-size: 13px; display: block; line-height: 1.35; }
-.lane-bar { position: relative; height: 26px; border-radius: 6px; background: var(--band-2); overflow: hidden; }
+.lane-bar { position: relative; height: 26px; border-radius: 6px; background: var(--track); overflow: hidden; }
 .lane-bar .fill { position: absolute; inset: 0 auto 0 0; display: flex; gap: 2px; width: 100%; }
 .lane-bar .fill span { height: 100%; flex: none; }
 .lane-bar .fill span:last-child { border-radius: 0 4px 4px 0; }
@@ -112,15 +122,15 @@ nav .gh { flex: none; font-size: 15px; font-weight: 600; color: var(--ink); text
 
 .lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 32px; }
 @media (max-width: 960px) { .lanes { grid-template-columns: 1fr; } }
-.lane { background: var(--band-2); border-radius: 14px; display: flex; flex-direction: column; overflow: hidden; }
+.lane { background: var(--band-2); border: 1px solid var(--band-line); border-radius: 14px; display: flex; flex-direction: column; overflow: hidden; }
 .lane-top { padding: 16px 18px 0; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .state { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
 .state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
-.state.pass { color: #4fd06c; } .state.pass::before { background: #4fd06c; }
-.state.fail { color: #ff7b7b; } .state.fail::before { background: #ff7b7b; }
+.state.pass { color: var(--pass); } .state.pass::before { background: var(--pass); }
+.state.fail { color: var(--fail); } .state.fail::before { background: var(--fail); }
 .stats { font-size: 13px; color: var(--band-ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .stats b { color: var(--band-ink); font-weight: 600; }
-pre.code { margin: 12px 0 0; padding: 14px 18px; background: rgba(0, 0, 0, 0.28); border-top: 1px solid var(--band-line); font-size: 12px; line-height: 1.55; height: 260px; flex: none; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--band-line) transparent; white-space: pre; color: #d7dbe2; }
+pre.code { margin: 12px 0 0; padding: 14px 18px; background: var(--code-bg); border-top: 1px solid var(--band-line); font-size: 12px; line-height: 1.55; height: 260px; flex: none; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--band-line) transparent; white-space: pre; color: var(--code-ink); }
 .note { margin-top: 22px; font-size: 14px; color: var(--band-ink-2); max-width: 820px; }
 
 /* Results */
@@ -146,8 +156,11 @@ pre.code { margin: 12px 0 0; padding: 14px 18px; background: rgba(0, 0, 0, 0.28)
 .tips div { border-top: 1px solid var(--ink); padding: 18px 0 30px; }
 .tips p { color: var(--ink-2); margin-top: 8px; max-width: 520px; }
 .snip { position: relative; margin-top: 12px; }
-.snip pre { background: var(--soft); border-radius: 14px; padding: 22px 96px 22px 24px; font-size: 14px; line-height: 1.65; overflow-x: auto; margin: 0; }
-.copy { position: absolute; top: 10px; right: 10px; min-height: 36px; padding: 0 14px; font-size: 13px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); }
+.snip { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--soft); }
+.snip-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px 6px 18px; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.snip pre { padding: 18px 20px; font-size: 14px; line-height: 1.65; overflow-x: auto; margin: 0; }
+.copy { min-height: 32px; padding: 0 12px; font-size: 13px; background: transparent; color: var(--ink); border: 0; }
+.copy:hover { background: var(--bg); }
 .k { color: var(--accent); } .s { color: light-dark(#0a7d5a, #3fd0a0); } .c { color: var(--ink-3); }
 .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; }
 @media (max-width: 860px) { .two { grid-template-columns: 1fr; } }
@@ -162,6 +175,10 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
   <a class="name" href="#top">coding-agent-race</a>
   <div class="links"><a href="#race">Race</a><a href="#results">Results</a><a href="#guide">Guide</a><a href="#run">Run it</a></div>
   <a class="gh" href="https://github.com/zacharyr0th/coding-agent-race">GitHub ↗</a>
+  <button class="theme" id="theme" type="button" aria-label="Switch to dark mode">
+    <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+  </button>
 </div></nav>
 
 <header class="hero wrap" id="top">
@@ -217,7 +234,7 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
     <div><h3>Retry with test failures</h3><p>One model fixing its own output beat a planner handoff.</p></div>
     <div><h3>Check <code>finish_reason</code></h3><p>On high, gpt-oss can spend the whole budget thinking.</p></div>
   </div>
-  <div class="snip"><button class="pill copy" data-copy="s1">Copy</button><pre id="s1"><span class="k">import</span> OpenAI <span class="k">from</span> <span class="s">"openai"</span>;
+  <div class="snip"><div class="snip-head"><span>TypeScript</span><button class="pill copy" data-copy="s1">Copy</button></div><pre id="s1"><span class="k">import</span> OpenAI <span class="k">from</span> <span class="s">"openai"</span>;
 
 <span class="k">const</span> client = <span class="k">new</span> OpenAI({
   baseURL: <span class="s">"https://api.sambanova.ai/v1"</span>,
@@ -239,7 +256,7 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
     <div>
       <h2>Run it yourself</h2>
       <p class="sub">About $1.40 of credit.</p>
-      <div class="snip"><button class="pill copy" data-copy="s2">Copy</button><pre id="s2">git clone https://github.com/zacharyr0th/coding-agent-race
+      <div class="snip"><div class="snip-head"><span>Terminal</span><button class="pill copy" data-copy="s2">Copy</button></div><pre id="s2">git clone https://github.com/zacharyr0th/coding-agent-race
 cd coding-agent-race &amp;&amp; bun install
 SAMBANOVA_API_KEY=... bun run bench
 SAMBANOVA_API_KEY=... bun run record</pre></div>
@@ -397,6 +414,15 @@ const DATA = {"summary":[{"setup":"glm-solo","label":"GLM-5.3","attempts":36,"so
         <div class="r">$${s.costPerSolved.toFixed(4)}</div>
         <div class="r tok">${s.completionTokens.toLocaleString()}</div>
       </div>`; }).join("");
+
+  const tb = $("theme"), root = document.documentElement;
+  const syncTheme = () => tb.setAttribute("aria-label", root.dataset.theme === "dark" ? "Switch to light mode" : "Switch to dark mode");
+  syncTheme();
+  tb.onclick = () => {
+    if (root.dataset.theme === "dark") delete root.dataset.theme; else root.dataset.theme = "dark";
+    try { localStorage.setItem("theme", root.dataset.theme || "light"); } catch {}
+    syncTheme();
+  };
 
   for (const b of document.querySelectorAll("[data-copy]")) b.onclick = async () => {
     await navigator.clipboard.writeText($(b.dataset.copy).textContent);
